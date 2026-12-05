@@ -3,9 +3,10 @@
 main() uruchamia mechanizmy po kolei:
     1. selfcheck (test kazdego toola),
     2. Ollama i modele - sprawdz, a jesli brak: pobierz (ekran "Przygotowanie" z paskiem postepu),
-    3. ekran Start, potem rozmowa.
+    3. ekran Start / Demo, potem rozmowa.
 pipeline() to caly przebieg rozmowy, etap po etapie. Zna tylko `tools` i `chat`;
-model jezykowy jest uzywany wylacznie wewnatrz tooli.
+model jezykowy jest uzywany wylacznie wewnatrz tooli. Wersja demo (przycisk "Demo") podmienia tylko
+zrodla danych - historie, pliki i reczne wpisy (demo/data.py); dalsze etapy sa te same.
 
 Okno natywne NiceGUI startuje metoda "spawn" i wykonuje ten plik jako __mp_main__ -
 wtedy ustawiana jest tylko ikona okna i paska zadan (Windows).
@@ -174,13 +175,56 @@ async def read_history_files(chat: Chat, ask_first: bool = True) -> list:
     return (await tools.acall("usage_stats", visits=history.visits)).domains
 
 
-async def collect_subscriptions(chat: Chat, ctx: AppContext, session: str) -> list:
-    """Zbieranie: historia -> pliki (PDF/zdjecia) -> recznie (osobne okno) -> zestawienie z edycja."""
+async def demo_history(chat: Chat) -> list:
+    """Wersja demo: zamiast historii przegladarki przykladowe wizyty (mock). Dalej te same toole."""
+    import asyncio
+
+    from core.registry import tools
+    from demo import data
+
+    await chat.choose(
+        "Najpierw przejrzę historię przeglądarki, żeby znaleźć serwisy, za które płacisz. W wersji demo pobiorę "
+        "przykładowe dane – Twoja przeglądarka nie jest zamykana ani odczytywana.",
+        {"mock": "Tak, pobierz dane (mock)"},
+    )
+    chat.status("Pobieram przykładowe dane historii…")
+    visits = await asyncio.to_thread(data.history_visits)
+    await asyncio.sleep(1)
+    chat.status(None)
+    chat.say(f"Odczytałem historię:\n\n- {data.BROWSER}: {visits_text(len(visits))}")
+    return (await tools.acall("usage_stats", visits=visits)).domains
+
+
+async def demo_files(chat: Chat) -> tuple[list, list[str]]:
+    """Wersja demo: przykladowy wyciag z banku (skan PDF) i gotowy wynik jego odczytu (mock)."""
+    import asyncio
+
+    from demo import data
+
+    await chat.choose(
+        "Masz faktury PDF, zdjęcia lub zrzuty ekranu (np. z telefonu albo Messengera) z płatnościami za subskrypcje?",
+        {"upload": "Tak, wgram pliki (mock)"},
+    )
+    pages = await asyncio.to_thread(data.statement_pages)
+    files = await chat.demo_upload(data.STATEMENT.name, pages)
+    for page in range(1, data.STATEMENT_PAGES + 1):
+        chat.status(f"Odczytuję plik 1/{len(files)}: {files[0]} – strona {page}/{data.STATEMENT_PAGES}",
+                    page / data.STATEMENT_PAGES)
+        await asyncio.sleep(0.8)
+    chat.status(None)
+    found, warnings = data.statement_subscriptions()
+    chat.say(f"Z plików odczytałem subskrypcji: **{len(found)}**.")
+    return found, warnings
+
+
+async def collect_subscriptions(chat: Chat, ctx: AppContext, session: str, demo: bool = False) -> list:
+    """Zbieranie: historia -> pliki (PDF/zdjecia) -> recznie (osobne okno) -> zestawienie z edycja.
+    demo: historia i pliki sa przykladowe (mock), a okno recznego dodawania ma wpisane wiersze."""
     from core.registry import tools
 
     subscriptions = []
 
-    usage = await collect_history(chat, ctx)
+    usage = await (demo_history(chat) if demo else collect_history(chat, ctx))
     if usage:
         detection = await tools.acall("detect_subscriptions", usage=usage)
         subscriptions = list(detection.confirmed)
@@ -208,7 +252,10 @@ async def collect_subscriptions(chat: Chat, ctx: AppContext, session: str) -> li
             parts.append(f"uwagi: {len(warnings)}")
         chat.changes_bar(f"{origin}: " + (", ".join(parts) or "bez zmian") + " – pokaż szczegóły", changes, warnings)
 
-    if tools.enabled("invoice_reader") and await chat.choose(
+    if demo:
+        found, warnings = await demo_files(chat)
+        await merge(found, "Zmiany z plików", warnings)
+    elif tools.enabled("invoice_reader") and await chat.choose(
         "Masz faktury PDF, zdjęcia lub zrzuty ekranu (np. z telefonu albo Messengera) z płatnościami za subskrypcje?",
         {"upload": "Tak, wgram pliki", "skip": "Nie, pomiń"},
     ) == "upload":
@@ -226,8 +273,16 @@ async def collect_subscriptions(chat: Chat, ctx: AppContext, session: str) -> li
                      else "Nie udało się odczytać subskrypcji z plików – możesz dodać je ręcznie.")
         await merge(found, "Zmiany z plików", warnings)
 
-    if await chat.choose("Chcesz dodać jakieś subskrypcje ręcznie?",
-                         {"manual": "Tak, dodam ręcznie", "skip": "Nie, przejdź do zestawienia"}) == "manual":
+    if demo:
+        from demo import data
+
+        await chat.choose("Chcesz dodać jakieś subskrypcje ręcznie?", {"manual": "Tak, dodam ręcznie"})
+        await merge(await chat.manual_dialog(
+            data.manual_rows(),
+            note="Wersja demo: wpisałem przykładowe subskrypcje płacone raz w roku – nie ma ich na wyciągu "
+                 "z ostatnich 3 miesięcy. Możesz je zmienić, usunąć albo dopisać kolejne."), "Dodane ręcznie")
+    elif await chat.choose("Chcesz dodać jakieś subskrypcje ręcznie?",
+                           {"manual": "Tak, dodam ręcznie", "skip": "Nie, przejdź do zestawienia"}) == "manual":
         await merge(await chat.manual_dialog(), "Dodane ręcznie")
 
     chat.say("Oto zestawienie. Uzupełnij brakujące kwoty i popraw, co trzeba.")
@@ -300,24 +355,45 @@ async def analyse(chat: Chat, subscriptions: list, preferences):
 
 
 async def pipeline(chat: Chat, ctx: AppContext) -> None:
+    """Przygotowanie -> ekran Start/Demo -> rozmowa. Z wersji demo mozna zaczac demo od nowa albo przejsc
+    do pelnej wersji bez przeladowania okna."""
+    await chat.preparing(ctx.runtime)
+    mode = await chat.start_screen(ctx.title)
+    while mode:
+        mode = await conversation(chat, ctx, demo=mode == "demo")
+
+
+async def conversation(chat: Chat, ctx: AppContext, demo: bool = False) -> str | None:
+    """Jedna rozmowa od powitania do wyniku. Zwraca tryb nastepnej rozmowy w tym samym oknie ('demo' albo
+    'start') albo None, gdy strona jest przeladowywana (pelna wersja: 'Zacznij od zera')."""
+    from dataclasses import replace
+
     from nicegui import ui
 
     from core import tracing
     from core.registry import tools
 
-    await chat.preparing(ctx.runtime)
-    await chat.start_screen(ctx.title)
+    chat.set_demo(demo)
+    if demo:
+        from core.storage import Storage
+
+        ctx = replace(ctx, storage=Storage(paths.cache_dir("demo") / "demo.db"))  # demo nie trafia do data/
     session = ctx.storage.new_session()
     tracing.start_run(session)
-    chat.say("Cześć! Pomogę Ci znaleźć Twoje subskrypcje i sprawdzić, gdzie możesz zaoszczędzić. "
-             "Wszystko dzieje się lokalnie – dane nie opuszczają komputera.")
+    if demo:
+        chat.say("Cześć! To **wersja demo** – pokażę cały przebieg na przykładowych danych (mock). Historia "
+                 "przeglądarki i wyciąg z banku są zmyślone, nic nie jest odczytywane z Twojego komputera. "
+                 "Zestawienie, cel, suwaki i analiza działają tak samo jak w pełnej wersji.")
+    else:
+        chat.say("Cześć! Pomogę Ci znaleźć Twoje subskrypcje i sprawdzić, gdzie możesz zaoszczędzić. "
+                 "Wszystko dzieje się lokalnie – dane nie opuszczają komputera.")
     for name, reason in ctx.disabled.items():
         chat.notice(f"Funkcja „{tools.get(name).label}” jest wyłączona – nie przeszła testu startowego ({reason}).",
                     "warning")
     for warning in ctx.runtime.warnings:
         chat.notice(warning, "warning")
 
-    subscriptions = await collect_subscriptions(chat, ctx, session)
+    subscriptions = await collect_subscriptions(chat, ctx, session, demo)
     chat.table(await tools.acall("report", subscriptions=subscriptions))
     tiles = []
     if tools.enabled("goal_suggestions"):
@@ -331,9 +407,13 @@ async def pipeline(chat: Chat, ctx: AppContext) -> None:
         explained = await analyse(chat, subscriptions, preferences)
         ctx.storage.checkpoint(session, "result", explained)
         ctx.storage.finish(session)
-        if await chat.restart_choice() == "restart":
+        choice = await chat.restart_choice(demo)
+        if choice == "restart":
             ui.navigate.reload()
-            return
+            return None
+        if choice in ("demo", "real"):
+            chat.reset()
+            return "demo" if choice == "demo" else "start"
         chat.say("Wracam do etapu preferencji – lista subskrypcji zostaje bez zmian.")
 
 

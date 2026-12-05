@@ -60,23 +60,29 @@ def browser_choice_card(options: list, done: Callable[[tuple[str, str | None]], 
             ui.button("Pomiń historię", on_click=lambda: finish("skip")).props("flat no-caps")
 
 
-def manual_dialog() -> ui.dialog:
-    """Okno dialogowe: kilka subskrypcji naraz. `await dialog` zwraca liste (pusta = pominieto)."""
+def manual_dialog(prefill: list[Subscription] | None = None, note: str = "") -> ui.dialog:
+    """Okno dialogowe: kilka subskrypcji naraz. `await dialog` zwraca liste (pusta = pominieto).
+    prefill: wiersze wpisane z gory (wersja demo), note: dodatkowa informacja pod tytulem."""
     rows: list[dict] = []
     with ui.dialog().props("persistent") as dialog, ui.card().classes("w-[920px] max-w-[95vw] gap-2"):
         ui.label("Dodaj subskrypcje ręcznie").classes("text-lg font-semibold grad-text")
         ui.label("Wpisz kilka naraz. Puste wiersze są pomijane.").classes("text-xs muted")
+        if note:
+            ui.label(note).classes("notice notice-info")
         container = ui.column().classes("w-full gap-1")
 
-        def add_row():
+        def add_row(value: Subscription | None = None):
             with container:
                 with ui.row().classes("items-center gap-2 no-wrap") as row:
                     entry = {
                         "row": row,
-                        "name": ui.input("Usługa").classes("w-60"),
-                        "plan": ui.input("Plan (opcjonalnie)").classes("w-48"),
-                        "price": money_input(label="Kwota", required=False).classes("w-32"),
-                        "period": ui.select(PERIODS, value="monthly", label="Okres rozliczeń").classes("w-40"),
+                        "name": ui.input("Usługa", value=value.name if value else "").classes("w-60"),
+                        "plan": ui.input("Plan (opcjonalnie)", value=(value.plan or "") if value else "")
+                        .classes("w-48"),
+                        "price": money_input(value.price if value else None, label="Kwota", required=False)
+                        .classes("w-32"),
+                        "period": ui.select(PERIODS, value=value.period if value else "monthly",
+                                            label="Okres rozliczeń").classes("w-40"),
                     }
 
                     def on_plan(e, period=entry["period"]):
@@ -110,9 +116,10 @@ def manual_dialog() -> ui.dialog:
                 ))
             dialog.submit(result)
 
-        add_row()
+        for value in prefill or [None]:
+            add_row(value)
         with ui.row().classes("w-full gap-2 pt-2"):
-            ui.button("Kolejna pozycja", icon="add", on_click=add_row).props("flat no-caps color=green")
+            ui.button("Kolejna pozycja", icon="add", on_click=lambda: add_row()).props("flat no-caps color=green")
             ui.space()
             ui.button("Pomiń", on_click=lambda: dialog.submit([])).props("outline no-caps color=grey-5")
             ui.button("Dodaj", icon="playlist_add", on_click=submit).props("unelevated no-caps").classes("grad")
@@ -147,6 +154,44 @@ def upload_card(save: Callable[[str, bytes], Path], done: Callable[[list[Path]],
                 .props("unelevated no-caps").classes("grad")
             read_button.disable()
             ui.button("Pomiń", on_click=lambda: finish([])).props("outline no-caps color=grey-5")
+
+
+def demo_upload_card(file_name: str, pages: list[Path], done: Callable[[list[str]], None]) -> None:
+    """Wersja demo: karta wgrywania z juz dolaczonym przykladowym plikiem i podgladem stron
+    (klikniecie strony powieksza ja). done([nazwa pliku]) po "Odczytaj"."""
+    with ui.card().classes("w-full") as card:
+        ui.label("Wgraj faktury PDF, zdjęcia lub zrzuty ekranu (także z telefonu i Messengera).") \
+            .classes("font-semibold")
+        ui.label("Wersja demo: dołączyłem przykładowy wyciąg z banku (mock) – skan, wrzesień–listopad 2026.") \
+            .classes("text-xs muted")
+        if pages:
+            with ui.row().classes("gap-3 py-1"):
+                for number, page in enumerate(pages, start=1):
+                    with ui.column().classes("items-center gap-1"):
+                        ui.image(page).classes("w-36 rounded cursor-pointer border border-gray-600") \
+                            .on("click", lambda p=page, n=number: _page_preview(p, n, len(pages))) \
+                            .tooltip("Kliknij, żeby powiększyć")
+                        ui.label(f"strona {number}").classes("text-[11px] muted")
+        with ui.row().classes("items-center gap-2"):
+            ui.icon("picture_as_pdf").classes("text-red-400 text-xl")
+            ui.label(f"Wgrane: {file_name}").classes("text-sm")
+
+        def finish():
+            lock(card)
+            done([file_name])
+
+        ui.button("Odczytaj (1)", icon="document_scanner", on_click=finish).props("unelevated no-caps").classes("grad")
+
+
+def _page_preview(page: Path, number: int, total: int) -> None:
+    with ui.dialog() as dialog, ui.card().classes("w-[820px] max-w-[95vw] gap-2"):
+        with ui.row().classes("w-full items-center"):
+            ui.label(f"Wyciąg – strona {number}/{total}").classes("font-semibold")
+            ui.space()
+            ui.button(icon="close", on_click=dialog.close).props("flat round dense")
+        ui.image(page).classes("w-full rounded")
+    dialog.on("hide", dialog.delete)
+    dialog.open()
 
 
 def sliders_card(questions, levels: list[str], done: Callable[[dict[str, float]], None]) -> None:

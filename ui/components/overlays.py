@@ -83,27 +83,41 @@ def preparing_overlay(runtime: LocalRuntime, on_done: Callable[[], None]) -> Non
     timer = ui.timer(0.3, refresh)
 
 
-def start_overlay(title: str, on_start: Callable[[], None]) -> ui.element:
+def start_overlay(title: str, on_choice: Callable[[str], None]) -> ui.element:
+    """on_choice("start") - pelna wersja, on_choice("demo") - wersja demo na przykladowych danych."""
     with ui.element("div").classes("overlay") as overlay:
         with ui.column().classes("items-center gap-4"):
             ui.image("/static/icon.png").classes("w-28 h-28")
             ui.label(title).classes("text-3xl font-semibold grad-text")
             ui.label("Znajdę Twoje subskrypcje i pokażę, gdzie możesz zaoszczędzić.").classes("muted")
-            ui.button("Start", icon="play_arrow", on_click=on_start) \
+            ui.button("Start", icon="play_arrow", on_click=lambda: on_choice("start")) \
                 .props("unelevated no-caps size=lg").classes("grad px-14 mt-4")
-            ui.button("Test", on_click=lambda: ui.notify("Przebieg testowy nie jest jeszcze dostępny.")) \
-                .props("flat no-caps size=sm").classes("text-gray-400")
+            ui.button("Demo", icon="science", on_click=lambda: on_choice("demo")) \
+                .props("outline no-caps color=yellow-6").classes("px-8") \
+                .tooltip("Cały przebieg na przykładowych danych – bez odczytu historii i plików z komputera")
     return overlay
 
 
-def restart_overlay(on_choice: Callable[[str], None]) -> ui.element:
+def restart_overlay(on_choice: Callable[[str], None], demo: bool = False) -> ui.element:
+    """Pelna wersja: "preferences" | "restart". Demo: "preferences" | "demo" (demo od zera) | "real" (pelna wersja).
+    Zawsze tez "cancel"."""
     with ui.element("div").classes("overlay") as overlay:
         with ui.column().classes("items-center gap-5"):
             ui.label("Co dalej?").classes("text-2xl font-semibold grad-text")
-            with ui.row().classes("gap-4"):
-                ui.button("Wróć do etapu preferencji", icon="tune", on_click=lambda: on_choice("preferences")) \
-                    .props("unelevated no-caps size=lg").classes("grad")
-                ui.button("Zacznij od zera", icon="restart_alt", on_click=lambda: on_choice("restart")) \
-                    .props("outline no-caps size=lg color=yellow-6")
+            if demo:
+                ui.label("Jesteś w wersji demo.").classes("muted -mt-3")
+            with ui.row().classes("gap-4 justify-center"):
+                if demo:
+                    ui.button("Zacznij demo od zera", icon="restart_alt", on_click=lambda: on_choice("demo")) \
+                        .props("outline no-caps size=lg color=yellow-6")
+                    ui.button("Wróć do preferencji (demo)", icon="tune", on_click=lambda: on_choice("preferences")) \
+                        .props("unelevated no-caps size=lg").classes("grad")
+                    ui.button("Przejdź do pełnej wersji", icon="play_arrow", on_click=lambda: on_choice("real")) \
+                        .props("outline no-caps size=lg color=green")
+                else:
+                    ui.button("Wróć do etapu preferencji", icon="tune", on_click=lambda: on_choice("preferences")) \
+                        .props("unelevated no-caps size=lg").classes("grad")
+                    ui.button("Zacznij od zera", icon="restart_alt", on_click=lambda: on_choice("restart")) \
+                        .props("outline no-caps size=lg color=yellow-6")
             ui.button("Anuluj", on_click=lambda: on_choice("cancel")).props("flat no-caps").classes("text-gray-400")
     return overlay

@@ -1,7 +1,7 @@
 """API czatu dla main.py: kazda metoda pokazuje cos w oknie, a metody async czekaja na uzytkownika.
 
     await chat.preparing(runtime)            -> ekran przygotowania (Ollama + modele) z paskiem postepu
-    await chat.start_screen(tytul)           -> ekran Start / Test
+    await chat.start_screen(tytul)           -> ekran Start / Demo ('start' albo 'demo')
     await chat.choose("Pytanie?", {...})     -> kod wybranej odpowiedzi
     await chat.subscription_list(...)        -> zestawienie z edycja
     chat.table(raport), chat.variants(warianty)
@@ -51,6 +51,9 @@ class Chat:
         with ui.header().classes("app-header items-center px-4 py-2"):
             ui.image("/static/icon.png").classes("w-8 h-8")
             ui.label(title).classes("text-lg font-semibold grad-text")
+            self._demo_chip = ui.chip("Tryb demo – przykładowe dane", icon="science") \
+                .props("outline dense color=yellow-6").classes("text-xs")
+            self._demo_chip.set_visibility(False)
             ui.space()
             with ui.chip("Modele", icon="memory").props("outline color=grey-5 clickable") as self.model_chip:
                 with ui.tooltip().props('anchor="bottom end" self="top end" :offset="[0, 8]"') \
@@ -212,14 +215,28 @@ class Chat:
         overlays.preparing_overlay(runtime, lambda: self._resolve(True))
         await future
 
-    async def start_screen(self, title: str) -> None:
+    async def start_screen(self, title: str) -> str:
+        """Zwraca 'start' (pelna wersja) albo 'demo'."""
         future = self._new_future()
-        overlay = overlays.start_overlay(title, lambda: self._resolve(True))
-        await future
+        overlay = overlays.start_overlay(title, self._resolve)
+        mode = await future
         overlay.delete()
+        return mode
 
-    async def restart_choice(self) -> str:
-        """Zwraca 'preferences' albo 'restart' (po kliknieciu 'Zacznij od nowa')."""
+    def set_demo(self, on: bool) -> None:
+        """Znacznik 'Tryb demo' w naglowku."""
+        self._demo_chip.set_visibility(on)
+
+    def reset(self) -> None:
+        """Czysci rozmowe (bez przeladowania strony) - przed kolejna rozmowa w tym samym oknie."""
+        self.stream.clear()
+        self.status(None)
+        self._enable_input(False)
+        self.client.run_javascript("window.scrollTo({top: 0})")
+
+    async def restart_choice(self, demo: bool = False) -> str:
+        """Po kliknieciu 'Zacznij od nowa'. Pelna wersja: 'preferences' albo 'restart'.
+        Demo: 'preferences', 'demo' (demo od zera) albo 'real' (przejscie do pelnej wersji)."""
         while True:
             future = self._new_future()
             with self.stream:
@@ -229,7 +246,7 @@ class Chat:
             await future
             button.delete()
             future = self._new_future()
-            overlay = overlays.restart_overlay(self._resolve)
+            overlay = overlays.restart_overlay(self._resolve, demo=demo)
             choice = await future
             overlay.delete()
             if choice != "cancel":
@@ -358,11 +375,17 @@ class Chat:
         self.user_says(f"Wgrano plików: {len(files)}" if files else "Pomijam pliki.")
         return files
 
-    async def manual_dialog(self) -> list[Subscription]:
-        """Osobne okno (dialog) do recznego dodania wielu subskrypcji."""
+    async def demo_upload(self, file_name: str, pages: list[Path]) -> list[str]:
+        """Wersja demo: karta wgrywania z dolaczonym przykladowym plikiem. Zwraca [nazwa pliku]."""
+        files = await self._card(lambda done: forms.demo_upload_card(file_name, pages, done))
+        self.user_says(f"Wgrano plików: {len(files)}")
+        return files
+
+    async def manual_dialog(self, prefill: list[Subscription] | None = None, note: str = "") -> list[Subscription]:
+        """Osobne okno (dialog) do recznego dodania wielu subskrypcji. prefill: wiersze wpisane z gory (demo)."""
         self.status(None)
         with self.stream:
-            dialog = forms.manual_dialog()
+            dialog = forms.manual_dialog(prefill, note)
         added = await dialog
         dialog.delete()
         self.user_says("Dodano: " + ", ".join(s.name for s in added) if added else "Nie dodaję ręcznie.")
