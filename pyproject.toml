@@ -1,0 +1,28 @@
+[project]
+name = "subscription-agent"
+version = "0.1.0"
+description = "Lokalny asystent, ktory wykrywa subskrypcje i proponuje oszczednosci."
+readme = "README.md"
+requires-python = ">=3.11,<3.14"
+dependencies = [
+    "nicegui>=4.1,<5",
+    "pywebview>=5; sys_platform == 'win32'",
+    "pydantic>=2.10,<3",
+    "requests>=2.32,<3",
+    "numpy>=2.0",
+    "pypdf>=5",
+    "pypdfium2>=4",
+    "pillow>=10",
+    "pillow-heif>=0.18",
+    "pytest>=8",
+    "psutil>=5.9",
+    "zstandard>=0.23; sys_platform == 'linux'",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-p no:cacheprovider -p no:tmpdir -p no:legacypath"

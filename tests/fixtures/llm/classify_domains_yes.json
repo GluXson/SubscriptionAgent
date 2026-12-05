@@ -1,0 +1,1 @@
+{"domains": [{"domain": "kino-online.example", "kind": "subscription", "service_name": "Kino Online"}, {"domain": "wiadomosci.example", "kind": "none", "service_name": "wiadomosci.example"}]}

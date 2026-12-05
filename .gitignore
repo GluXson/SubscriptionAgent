@@ -1,0 +1,81 @@
+# --- Srodowisko ---
+runtime/
+.venv/
+venv/
+.python-build/
+
+# --- Modele AI - gdziekolwiek leza ---
+models/
+blobs/
+manifests/
+*.gguf
+*.ggml
+*.safetensors
+*.onnx
+*.pt
+*.pth
+*.ckpt
+*.bin
+Modelfile
+
+# --- Niedokonczone i tymczasowe pobierania ---
+*.part
+*.part.json
+*-partial
+*-partial-*
+*.download
+*.crdownload
+ollama-*.zip
+ollama-*.tgz
+ollama-*.tar.zst
+
+# --- Dane uzytkownika, cache i logi - nigdy do repozytorium ---
+data/
+cache/
+logs/
+*.log
+ready.flag
+history_report.txt
+.nicegui/
+
+# --- Zbudowany launcher ---
+*.exe
+*.spec
+build/
+dist/
+# plik wykonywalny
+SubscriptionAgent
+!SubscriptionAgent/
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.pyd
+*.egg-info/
+.eggs/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# --- Edytory ---
+.idea/
+.vscode/
+*.swp
+*~
+~$*
+
+# --- System ---
+Thumbs.db
+ehthumbs.db
+[Dd]esktop.ini
+$RECYCLE.BIN/
+.DS_Store
+
+# --- Lokalne ustawienia i sekrety ---
+.env
+.env.*
+*.local.toml
+.toml

@@ -1,0 +1,84 @@
+# Ustawienia SubscriptionAgent. Domyslne wartosci sa w core/settings.py - tu tylko nadpisania.
+# ui.window: auto | native | browser. llm.mode: local (Ollama w runtime/) | external (llm.base_url) | off.
+# llm.model = "auto" dobiera Qwen 3.5 (2B/4B/9B) do RAM i karty graficznej; vision_model = "auto" = ten sam model,
+# "" wylacza odczyt faktur i zdjec. [browsers.*]: klucze "firefox*" = Firefox,
+# reszta = Chromium; %ZMIENNA% i ~ sa rozwijane.
+
+[app]
+title = "SubscriptionAgent"
+
+[ui]
+window = "auto"
+width = 1100
+height = 820
+idle_shutdown_s = 20
+
+[llm]
+mode = "local"
+base_url = ""
+model = "auto"
+embed_model = "bge-m3"
+vision_model = "auto"
+num_ctx = 8192
+timeout_s = 300
+temperature = 0.0
+think = false
+cache_responses = true
+
+[history]
+since_days = 365
+rare_max_visits = 2
+billing_keywords = [
+    "account", "billing", "subscription", "subscriptions", "membership", "manage",
+    "payment", "payments", "plan", "plans", "checkout", "invoice", "invoices",
+    "konto", "abonament", "subskrypcja", "subskrypcje", "platnosci", "faktury",
+]
+
+[detection]
+max_llm_classifications = 25
+min_visits_unknown = 5
+max_questions = 15
+
+[analysis]
+cut_threshold = 0.35
+
+[terms]
+fetch_online = true
+chunk_chars = 900
+chunk_overlap = 150
+top_k = 3
+max_chunks = 8
+
+[browsers.windows]
+chrome = "%LOCALAPPDATA%/Google/Chrome/User Data"
+edge = "%LOCALAPPDATA%/Microsoft/Edge/User Data"
+brave = "%LOCALAPPDATA%/BraveSoftware/Brave-Browser/User Data"
+chromium = "%LOCALAPPDATA%/Chromium/User Data"
+vivaldi = "%LOCALAPPDATA%/Vivaldi/User Data"
+opera = "%APPDATA%/Opera Software/Opera Stable"
+opera_gx = "%APPDATA%/Opera Software/Opera GX Stable"
+firefox = "%APPDATA%/Mozilla/Firefox/Profiles"
+chrome_beta = "%LOCALAPPDATA%/Google/Chrome Beta/User Data"
+chrome_canary = "%LOCALAPPDATA%/Google/Chrome SxS/User Data"
+yandex = "%LOCALAPPDATA%/Yandex/YandexBrowser/User Data"
+arc = "%LOCALAPPDATA%/Packages/TheBrowserCompany.Arc_*/LocalCache/Local/Arc/User Data"
+firefox_store = "%LOCALAPPDATA%/Packages/Mozilla.Firefox_*/LocalCache/Roaming/Mozilla/Firefox/Profiles"
+firefox_librewolf = "%APPDATA%/librewolf/Profiles"
+firefox_waterfox = "%APPDATA%/Waterfox/Profiles"
+firefox_zen = "%APPDATA%/zen/Profiles"
+
+[browsers.linux]
+chrome = "~/.config/google-chrome"
+chromium = "~/.config/chromium"
+edge = "~/.config/microsoft-edge"
+brave = "~/.config/BraveSoftware/Brave-Browser"
+opera = "~/.config/opera"
+vivaldi = "~/.config/vivaldi"
+firefox = "~/.mozilla/firefox"
+firefox_snap = "~/snap/firefox/common/.mozilla/firefox"
+
+[browsers.darwin]
+chrome = "~/Library/Application Support/Google/Chrome"
+edge = "~/Library/Application Support/Microsoft Edge"
+brave = "~/Library/Application Support/BraveSoftware/Brave-Browser"
+firefox = "~/Library/Application Support/Firefox/Profiles"

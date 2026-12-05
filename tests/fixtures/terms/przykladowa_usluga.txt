@@ -1,0 +1,21 @@
+REGULAMIN USŁUGI STREAMFLIX (dokument przykładowy, fikcyjny – do testów)
+
+§1. Postanowienia ogólne
+Niniejszy regulamin określa zasady korzystania z usługi StreamFlix. Usługa polega na udostępnianiu filmów i seriali w internecie. Usługodawcą jest fikcyjna spółka StreamFlix Sp. z o.o.
+
+§2. Subskrypcja i płatności
+Subskrypcja jest rozliczana w okresach miesięcznych. Opłata pobierana jest z góry na początku każdego okresu rozliczeniowego. Subskrypcja odnawia się automatycznie na kolejny okres rozliczeniowy, dopóki nie zostanie anulowana.
+Ceny planów są podane na stronie usługi i obejmują podatek VAT.
+
+§3. Anulowanie subskrypcji
+Użytkownik może anulować subskrypcję w dowolnym momencie w ustawieniach konta, w zakładce „Członkostwo”. Anulowanie wywołuje skutek z końcem bieżącego okresu rozliczeniowego. Aby uniknąć opłaty za kolejny okres, należy anulować subskrypcję najpóźniej 2 dni przed datą odnowienia.
+StreamFlix nie pobiera żadnych kar ani opłat za rezygnację z subskrypcji miesięcznej.
+
+§4. Zwroty
+Opłaty za rozpoczęte okresy rozliczeniowe nie podlegają zwrotowi, z wyjątkiem przypadków przewidzianych przepisami prawa. W przypadku odstąpienia od umowy w ciągu 14 dni od zawarcia, bez rozpoczęcia korzystania z usługi, użytkownikowi przysługuje zwrot pełnej kwoty.
+
+§5. Plan roczny
+Plan roczny jest zawierany na 12 miesięcy. Wcześniejsze rozwiązanie planu rocznego wiąże się z opłatą w wysokości różnicy między ceną planu rocznego a ceną planów miesięcznych za wykorzystany okres.
+
+§6. Postanowienia końcowe
+W sprawach nieuregulowanych zastosowanie mają przepisy prawa polskiego. Reklamacje można składać przez formularz kontaktowy.

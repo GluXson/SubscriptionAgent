@@ -1,0 +1,371 @@
+# Katalog znanych uslug. Ceny sa ORIENTACYJNE - uzytkownik je potwierdza w zestawieniu.
+# requires_subscription: true = strona oznacza oplacona subskrypcje, false = uzytkownik jest dopytywany.
+# contract: monthly | annual | annual_with_penalty | unknown. terms_url: regulamin (gdy terms.fetch_online).
+
+[[service]]
+id = "netflix"
+name = "Netflix"
+domains = ["netflix.com"]
+requires_subscription = true
+contract = "monthly"
+default_plan = "Standard"
+terms_url = "https://help.netflix.com/legal/termsofuse"
+plans = [
+    { name = "Standard z reklamami", price = 33.0, period = "monthly" },
+    { name = "Standard", price = 49.0, period = "monthly" },
+    { name = "Premium", price = 67.0, period = "monthly" },
+]
+
+[[service]]
+id = "hbo_max"
+name = "HBO Max"
+domains = ["max.com", "hbomax.com"]
+requires_subscription = true
+contract = "monthly"
+default_plan = "Standard"
+plans = [
+    { name = "Podstawowy z reklamami", price = 29.99, period = "monthly" },
+    { name = "Standard", price = 39.99, period = "monthly" },
+    { name = "Premium", price = 49.99, period = "monthly" },
+]
+
+[[service]]
+id = "disney_plus"
+name = "Disney+"
+domains = ["disneyplus.com"]
+requires_subscription = true
+contract = "monthly"
+default_plan = "Standard"
+plans = [
+    { name = "Standard", price = 37.99, period = "monthly" },
+    { name = "Premium", price = 49.99, period = "monthly" },
+]
+
+[[service]]
+id = "skyshowtime"
+name = "SkyShowtime"
+domains = ["skyshowtime.com"]
+requires_subscription = true
+contract = "monthly"
+default_plan = "Standard"
+plans = [{ name = "Standard", price = 25.99, period = "monthly" }]
+
+[[service]]
+id = "canal_plus"
+name = "Canal+ Online"
+domains = ["canalplus.com", "canalplus.pl"]
+requires_subscription = true
+contract = "monthly"
+default_plan = "Seriale i filmy"
+plans = [{ name = "Seriale i filmy", price = 39.0, period = "monthly" }]
+
+[[service]]
+id = "prime_video"
+name = "Amazon Prime"
+domains = ["primevideo.com"]
+requires_subscription = true
+contract = "monthly"
+default_plan = "Prime miesieczny"
+plans = [
+    { name = "Prime miesieczny", price = 10.99, period = "monthly" },
+    { name = "Prime roczny", price = 49.0, period = "yearly" },
+]
+
+[[service]]
+id = "player_pl"
+name = "Player.pl"
+domains = ["player.pl"]
+requires_subscription = false
+contract = "monthly"
+default_plan = "Premium"
+plans = [{ name = "Premium", price = 25.0, period = "monthly" }]
+
+[[service]]
+id = "polsat_box_go"
+name = "Polsat Box Go"
+domains = ["polsatboxgo.pl"]
+requires_subscription = false
+contract = "monthly"
+default_plan = "Premium"
+plans = [{ name = "Premium", price = 40.0, period = "monthly" }]
+
+[[service]]
+id = "youtube_premium"
+name = "YouTube Premium"
+domains = ["youtube.com", "youtu.be"]
+requires_subscription = false
+contract = "monthly"
+default_plan = "Indywidualny"
+plans = [
+    { name = "Indywidualny", price = 29.99, period = "monthly" },
+    { name = "Rodzinny", price = 49.99, period = "monthly" },
+]
+
+[[service]]
+id = "spotify"
+name = "Spotify"
+domains = ["spotify.com"]
+requires_subscription = false
+contract = "monthly"
+default_plan = "Premium Individual"
+terms_url = "https://www.spotify.com/pl/legal/end-user-agreement/"
+plans = [
+    { name = "Premium Individual", price = 26.99, period = "monthly" },
+    { name = "Premium Duo", price = 35.99, period = "monthly" },
+    { name = "Premium Family", price = 41.99, period = "monthly" },
+]
+
+[[service]]
+id = "tidal"
+name = "Tidal"
+domains = ["tidal.com"]
+requires_subscription = true
+contract = "monthly"
+default_plan = "Individual"
+plans = [{ name = "Individual", price = 29.99, period = "monthly" }]
+
+[[service]]
+id = "apple"
+name = "Apple (Music / TV+ / iCloud+)"
+domains = ["apple.com", "icloud.com"]
+requires_subscription = false
+contract = "monthly"
+default_plan = "Apple Music"
+plans = [
+    { name = "Apple Music", price = 21.99, period = "monthly" },
+    { name = "Apple TV+", price = 34.99, period = "monthly" },
+    { name = "iCloud+ 50 GB", price = 4.99, period = "monthly" },
+]
+
+[[service]]
+id = "audioteka"
+name = "Audioteka"
+domains = ["audioteka.com"]
+requires_subscription = false
+contract = "monthly"
+default_plan = "Klub"
+plans = [{ name = "Klub", price = 39.9, period = "monthly" }]
+
+[[service]]
+id = "legimi"
+name = "Legimi"
+domains = ["legimi.pl", "legimi.com"]
+requires_subscription = false
+contract = "monthly"
+default_plan = "Premium"
+plans = [{ name = "Premium", price = 49.99, period = "monthly" }]
+
+[[service]]
+id = "storytel"
+name = "Storytel"
+domains = ["storytel.com"]
+requires_subscription = true
+contract = "monthly"
+default_plan = "Standard"
+plans = [{ name = "Standard", price = 49.9, period = "monthly" }]
+
+[[service]]
+id = "empik_go"
+name = "Empik Go"
+domains = ["empik.com"]
+requires_subscription = false
+contract = "monthly"
+default_plan = "Bez limitu"
+plans = [{ name = "Bez limitu", price = 39.99, period = "monthly" }]
+
+[[service]]
+id = "xbox_game_pass"
+name = "Xbox Game Pass"
+domains = ["xbox.com"]
+requires_subscription = false
+contract = "monthly"
+default_plan = "Ultimate"
+plans = [
+    { name = "Core", price = 39.0, period = "monthly" },
+    { name = "Ultimate", price = 89.0, period = "monthly" },
+]
+
+[[service]]
+id = "playstation_plus"
+name = "PlayStation Plus"
+domains = ["playstation.com"]
+requires_subscription = false
+contract = "annual"
+default_plan = "Essential roczny"
+plans = [
+    { name = "Essential miesieczny", price = 37.0, period = "monthly" },
+    { name = "Essential roczny", price = 289.0, period = "yearly" },
+]
+
+[[service]]
+id = "nintendo_online"
+name = "Nintendo Switch Online"
+domains = ["nintendo.com"]
+requires_subscription = false
+contract = "annual"
+default_plan = "Indywidualny roczny"
+plans = [{ name = "Indywidualny roczny", price = 89.0, period = "yearly" }]
+
+[[service]]
+id = "microsoft_365"
+name = "Microsoft 365"
+domains = ["office.com", "microsoft365.com"]
+requires_subscription = false
+contract = "annual"
+default_plan = "Personal"
+plans = [
+    { name = "Personal", price = 429.99, period = "yearly" },
+    { name = "Family", price = 549.99, period = "yearly" },
+]
+
+[[service]]
+id = "adobe_cc"
+name = "Adobe Creative Cloud"
+domains = ["adobe.com"]
+requires_subscription = false
+contract = "annual_with_penalty"
+default_plan = "Creative Cloud Pro – roczny, płatny co miesiąc"
+plans = [
+    { name = "Creative Cloud Pro – roczny, płatny co miesiąc", price = 80.61, currency = "EUR", period = "monthly", contract = "annual_with_penalty" },
+    { name = "Creative Cloud Pro – roczny, płatny z góry", period = "yearly", currency = "EUR", contract = "annual" },
+    { name = "Creative Cloud Pro – miesięczny, bez zobowiązań", period = "monthly", currency = "EUR", contract = "monthly" },
+    { name = "Pojedyncza aplikacja – roczny, płatny co miesiąc", price = 26.86, currency = "EUR", period = "monthly", contract = "annual_with_penalty" },
+    { name = "Pojedyncza aplikacja – roczny, płatny z góry", period = "yearly", currency = "EUR", contract = "annual" },
+    { name = "Photography (Lightroom + Photoshop) – roczny, płatny co miesiąc", price = 24.59, currency = "EUR", period = "monthly", contract = "annual_with_penalty" },
+]
+
+[[service]]
+id = "canva"
+name = "Canva Pro"
+domains = ["canva.com"]
+requires_subscription = false
+contract = "monthly"
+default_plan = "Pro"
+plans = [{ name = "Pro", price = 54.99, period = "monthly" }]
+
+[[service]]
+id = "chatgpt"
+name = "ChatGPT Plus"
+domains = ["chatgpt.com", "openai.com"]
+requires_subscription = false
+contract = "monthly"
+default_plan = "Plus"
+plans = [{ name = "Plus", price = 99.0, period = "monthly" }]
+
+[[service]]
+id = "claude"
+name = "Claude Pro"
+domains = ["claude.ai"]
+requires_subscription = false
+contract = "monthly"
+default_plan = "Pro"
+plans = [{ name = "Pro", price = 99.0, period = "monthly" }]
+
+[[service]]
+id = "dropbox"
+name = "Dropbox"
+domains = ["dropbox.com"]
+requires_subscription = false
+contract = "monthly"
+default_plan = "Plus"
+plans = [{ name = "Plus", price = 52.0, period = "monthly" }]
+
+[[service]]
+id = "google_one"
+name = "Google One"
+domains = ["one.google.com"]
+requires_subscription = true
+contract = "monthly"
+default_plan = "100 GB"
+plans = [
+    { name = "100 GB", price = 8.99, period = "monthly" },
+    { name = "2 TB", price = 46.99, period = "monthly" },
+]
+
+[[service]]
+id = "duolingo"
+name = "Duolingo Super"
+domains = ["duolingo.com"]
+requires_subscription = false
+contract = "annual"
+default_plan = "Super roczny"
+plans = [{ name = "Super roczny", price = 349.0, period = "yearly" }]
+
+[[service]]
+id = "linkedin_premium"
+name = "LinkedIn Premium"
+domains = ["linkedin.com"]
+requires_subscription = false
+contract = "monthly"
+default_plan = "Career"
+plans = [{ name = "Career", price = 119.0, period = "monthly" }]
+
+[[service]]
+id = "nordvpn"
+name = "NordVPN"
+domains = ["nordvpn.com", "nordaccount.com"]
+requires_subscription = true
+contract = "annual"
+default_plan = "Basic roczny"
+plans = [{ name = "Basic roczny", price = 199.0, period = "yearly" }]
+
+[[service]]
+id = "onepassword"
+name = "1Password"
+domains = ["1password.com"]
+requires_subscription = true
+contract = "annual"
+default_plan = "Individual"
+plans = [{ name = "Individual", price = 160.0, period = "yearly" }]
+
+[[service]]
+id = "patronite"
+name = "Patronite"
+domains = ["patronite.pl"]
+requires_subscription = false
+contract = "monthly"
+default_plan = "Prog wsparcia"
+plans = [{ name = "Prog wsparcia", price = 20.0, period = "monthly" }]
+
+[[service]]
+id = "patreon"
+name = "Patreon"
+domains = ["patreon.com"]
+requires_subscription = false
+contract = "monthly"
+default_plan = "Prog wsparcia"
+plans = [{ name = "Prog wsparcia", price = 20.0, period = "monthly" }]
+
+[[service]]
+id = "allegro_smart"
+name = "Allegro Smart!"
+domains = ["allegro.pl"]
+requires_subscription = false
+contract = "annual"
+default_plan = "Roczny"
+plans = [
+    { name = "Roczny", price = 59.90, period = "yearly", contract = "annual" },
+    { name = "Miesięczny", price = 14.99, period = "monthly", contract = "monthly" },
+]
+
+[[service]]
+id = "gemini"
+name = "Google AI (Gemini)"
+domains = ["gemini.google.com"]
+requires_subscription = false
+contract = "monthly"
+default_plan = "AI Plus – miesięczny"
+plans = [
+    { name = "AI Plus – miesięczny", price = 23.99, period = "monthly" },
+    { name = "AI Plus – roczny", price = 239.99, period = "yearly", contract = "annual" },
+    { name = "AI Pro – miesięczny", price = 97.99, period = "monthly" },
+]
+
+[[service]]
+id = "cinema_city_unlimited"
+name = "Cinema City Unlimited"
+domains = ["cinema-city.pl"]
+requires_subscription = false
+contract = "annual_with_penalty"
+default_plan = "Unlimited"
+plans = [{ name = "Unlimited", period = "monthly", contract = "annual_with_penalty" }]
