@@ -1,125 +1,127 @@
 # SubscriptionAgent
 
-Lokalny asystent w oknie czatu, który znajduje Twoje subskrypcje i podpowiada, z czego zrezygnować.
-Zbiera je z historii przeglądarki, faktur PDF, zdjęć i zrzutów ekranu oraz z wpisów ręcznych. Potem liczy
-koszt i pokazuje dwa warianty oszczędności: zrównoważony i oszczędniejszy.
+A local chat assistant that finds your subscriptions and suggests which ones to cancel.
+It collects them from your browser history, PDF invoices, photos and screenshots, and from manual entries. It then
+calculates the cost and shows two ways to save: a balanced option and a more aggressive one.
 
-Model językowy działa na Twoim komputerze, a Twoje dane nie są nigdzie wysyłane. Zasada projektu brzmi:
-**Python decyduje, model tylko pomaga**. Sumy, reguły i wybór usług liczy kod, więc aplikacja działa
-także bez modelu. Agent tylko rekomenduje i niczego nie anuluje.
+The language model runs on your computer, and your data is never sent anywhere. The project follows one rule:
+**Python decides, the model only helps**. Totals, rules and service selection are calculated in code, so the app
+also works without a model. The agent only recommends and never cancels anything.
 
-## Uruchomienie
+## Getting started
 
-**Windows / Linux** – launcher buduje się raz (wystarczy dowolny Python):
+**Windows / Linux** – the launcher is built once (any Python will do):
 
 ```
 python -m pip install pyinstaller
 python launcher/build.py
 ```
 
-Powstaje `SubscriptionAgent.exe` (Windows) albo `SubscriptionAgent` (Linux). Przy pierwszym starcie launcher
-pobiera do `runtime/` uv, Pythona, zależności, silnik Ollama i modele. Przy kolejnych startach od razu
-otwiera aplikację.
+This produces `SubscriptionAgent.exe` (Windows) or `SubscriptionAgent` (Linux). On first start, the launcher
+downloads uv, Python, the dependencies, the Ollama engine and the models into `runtime/`. On later starts it opens
+the app right away.
 
-**Podczas pracy nad kodem:**
+**While working on the code:**
 
 ```
 uv run main.py
 ```
 
-Na ekranie startowym wybierasz „Start” (pełna wersja) albo „Demo” (przykładowe dane).
+On the start screen, choose “Start” (full version) or “Demo” (sample data).
 
-## Struktura i stack technologiczny
+## Structure and tech stack
 
 **Stack**
 
-- **Python 3.11–3.13**, zależności i środowisko: **uv**, launcher: **PyInstaller**
-- **Interfejs:** **NiceGUI** (okno czatu), **pywebview** (natywne okno na Windows, na innych systemach przeglądarka)
-- **Modele:** **Ollama** uruchamiana lokalnie, **Qwen 3.5** (2B / 4B / 9B dobrany do sprzętu, czyta też obrazy),
-  **bge-m3** (wyszukiwanie w regulaminach)
-- **Dane i walidacja:** **Pydantic**, **SQLite**, **NumPy**
-- **Pliki:** **pypdf**, **pypdfium2**, **Pillow** + **pillow-heif**
-- **Pozostałe:** **requests**, **psutil**, **pytest**
+- **Python 3.11–3.13**, dependencies and environment: **uv**, launcher: **PyInstaller**
+- **Interface:** **NiceGUI** (chat window), **pywebview** (native window on Windows, a browser on other systems)
+- **Models:** **Ollama** running locally, **Qwen 3.5** (2B / 4B / 9B chosen to match your hardware, also reads images),
+  **bge-m3** (search in terms of service)
+- **Data and validation:** **Pydantic**, **SQLite**, **NumPy**
+- **Files:** **pypdf**, **pypdfium2**, **Pillow** + **pillow-heif**
+- **Other:** **requests**, **psutil**, **pytest**
 
-**Struktura**
+**Structure**
 
 ```
-main.py          start aplikacji i przebieg rozmowy
+main.py          app start-up and conversation flow
 launcher/        launcher (uv → Python → main.py), build.py, make_icon.py
-config/          settings.toml (ustawienia), services.toml (katalog usług)
-core/            modele danych, ustawienia, ścieżki, rejestr tooli, selfcheck, logika rozmyta
-tools/scripts/   21 tooli – jeden plik lub pakiet = jedno narzędzie
-tools/hooks/     wokół każdego toola: walidacja, cache, anonimizacja, logi, postęp
-llm/             obsługa Ollamy, klient, zadania modelu (tasks/), prompty
-demo/            wersja demo: dane przykładowe i wyciąg PDF
-ui/              okno czatu i komponenty
-tests/           tools/ (przy każdym starcie), core/, eval/ (ocena modeli), user/
-data/            Twoje dane – baza, wgrane pliki, regulaminy
-cache/           można usunąć w każdej chwili
-runtime/         uv, Python, Ollama, modele
-logs/            logi aplikacji, selfchecku i Ollamy
+config/          settings.toml (settings), services.toml (service catalogue)
+core/            data models, settings, paths, tool registry, self-check, fuzzy logic
+tools/scripts/   21 tools – one file or package = one tool
+tools/hooks/     around every tool: validation, cache, anonymisation, logs, progress
+llm/             Ollama handling, client, model tasks (tasks/), prompts
+demo/            demo version: sample data and a PDF bank statement
+ui/              chat window and components
+tests/           tools/ (run on every start), core/, eval/ (model evaluation), user/
+data/            your data – database, uploaded files, terms of service
+cache/           safe to delete at any time
+runtime/         uv, Python, Ollama, models
+logs/            app, self-check and Ollama logs
 ```
 
-## Dodatkowe informacje
+## More information
 
-### Proces działania
+### How it works
 
-1. **Przygotowanie** – test każdego toola, sprawdzenie Ollamy, pobranie brakujących modeli.
-2. **Historia przeglądarki** – Brave, Edge i Vivaldi eksportują ją przez tymczasowe rozszerzenie. Inne przeglądarki
-   (Chrome, Firefox, Opera…) są odczytywane z plików. Usługi płatne trafiają od razu na listę, a te, które
-   działają też za darmo (np. YouTube, Spotify), do pytania „czy za nie płacisz?”.
-3. **Faktury, zdjęcia, zrzuty ekranu** – model czyta kwoty, a Python sprawdza, czy każda kwota jest w dokumencie.
-4. **Ręczne dodawanie** – kilka pozycji naraz.
-5. **Zestawienie** – edycja listy i tabela kosztów miesięcznych i rocznych.
-6. **Cel i suwaki** – co jest dla Ciebie ważne: wartość do ceny, używanie, usługi, które się dublują, unikanie kar, cena.
-7. **Analiza** – dwa warianty, każdy jako lista Usuń / Zostaw z powodem przy każdej usłudze.
-8. **Zacznij od nowa** – powrót do preferencji albo start od zera.
+1. **Preparation** – every tool is tested, Ollama is checked and missing models are downloaded.
+2. **Browser history** – Brave, Edge and Vivaldi export it through a temporary extension. Other browsers
+   (Chrome, Firefox, Opera…) are read from their files. Paid services go straight onto the list. Services that
+   also have a free tier (e.g. YouTube, Spotify) go to a “do you pay for this?” question.
+3. **Invoices, photos, screenshots** – the model reads the amounts, and Python checks that each amount actually
+   appears in the document.
+4. **Manual entry** – several items at once.
+5. **Summary** – edit the list and see a table of monthly and yearly costs.
+6. **Goal and sliders** – what matters to you: value for money, usage, overlapping services, avoiding penalties, price.
+7. **Analysis** – two options, each a Remove / Keep list with a reason next to every service.
+8. **Start over** – go back to your preferences or start from scratch.
 
-### Wersja demo
+### Demo version
 
-Cały przebieg na zmyślonych danych, bez odczytu historii i plików z komputera. Historia, wyciąg z banku
-(`demo/wyciagi_subskrypcje_skan.pdf`) i wpisy ręczne są przygotowane z góry; analiza działa jak w pełnej wersji.
-Po wyniku możesz zacząć demo od zera, wrócić do preferencji albo przejść do pełnej wersji.
+The whole flow on made-up data, without reading the history or files on your computer. The history, a bank
+statement (`demo/wyciagi_subskrypcje_skan.pdf`) and manual entries are prepared in advance. The analysis works
+just like in the full version. After the result you can restart the demo, go back to your preferences or switch
+to the full version.
 
-### Flagi
-
-```
---browser          przeglądarka zamiast natywnego okna
---headless         przeglądarka bez automatycznego otwierania
---port N           port serwera
---no-llm           bez modelu, same reguły
---selfcheck-only   tylko testy tooli
---skip-selfcheck   start bez testów tooli
---diag-history     diagnostyka odczytu historii przeglądarek
-```
-
-Launcher przekazuje je dalej, np. `SubscriptionAgent.exe --no-llm`.
-
-### Ustawienia
-
-Ustawienia są w `config/settings.toml`. Najważniejsze:
-
-- `llm.mode` – `local`, `external` albo `off`
-- `llm.model` – `auto` albo dowolny model z Ollamy
-- `ui.window` – `auto`, `native` albo `browser`
-- `history.since_days` – z ilu dni brać historię
-- `terms.fetch_online` – pobieranie regulaminów usług z internetu
-
-Zmienne `SUBAGENT_LLM_MODE`, `SUBAGENT_LLM_BASE_URL` i `SUBAGENT_UI_WINDOW` nadpisują plik.
-
-### Testy
+### Flags
 
 ```
-python -m pytest tests/core                      # pobieranie, historia, demo
-python -m tests.eval.run --models qwen3.5:4b     # ocena modelu na przykładowych dokumentach
+--browser          browser instead of the native window
+--headless         browser without opening it automatically
+--port N           server port
+--no-llm           no model, rules only
+--selfcheck-only   run the tool tests only
+--skip-selfcheck   start without the tool tests
+--diag-history     diagnostics for reading browser history
 ```
 
-Testy z `tests/tools/` uruchamiają się przy każdym starcie aplikacji. Tool, który nie przejdzie testu, zostaje
-wyłączony. Jeśli to tool krytyczny, aplikacja się nie uruchamia.
+The launcher passes them on, e.g. `SubscriptionAgent.exe --no-llm`.
 
-### Ograniczenia
+### Settings
 
-- Ceny w katalogu usług są orientacyjne – kwoty potwierdzasz na liście.
-- Z PDF czytane są pierwsze 3 strony.
-- Wznawianie przerwanej sesji nie jest jeszcze gotowe.
-- Na macOS Ollamę trzeba zainstalować ręcznie.
+Settings live in `config/settings.toml`. The most important ones:
+
+- `llm.mode` – `local`, `external` or `off`
+- `llm.model` – `auto` or any Ollama model
+- `ui.window` – `auto`, `native` or `browser`
+- `history.since_days` – how many days of history to use
+- `terms.fetch_online` – download services' terms of service from the internet
+
+The `SUBAGENT_LLM_MODE`, `SUBAGENT_LLM_BASE_URL` and `SUBAGENT_UI_WINDOW` environment variables override the file.
+
+### Tests
+
+```
+python -m pytest tests/core                      # downloads, history, demo
+python -m tests.eval.run --models qwen3.5:4b     # evaluate a model on sample documents
+```
+
+The tests in `tests/tools/` run every time the app starts. A tool that fails its test is disabled. If it's a
+critical tool, the app doesn't start.
+
+### Limitations
+
+- Prices in the service catalogue are approximate – you confirm the amounts on the list.
+- Only the first 3 pages of a PDF are read.
+- Resuming an interrupted session isn't supported yet.
+- On macOS, Ollama has to be installed manually.
