@@ -1,4 +1,4 @@
-"""Przygotowanie obrazow dla modelu wizyjnego: PDF -> strony, zdjecia z telefonu, dlugie zrzuty ekranu."""
+"""Preparing images for the vision model: PDF -> pages, phone photos, long screenshots."""
 
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ _register_heif()
 
 
 def flatten(image: Image.Image) -> Image.Image:
-    """Obrot wg EXIF (zdjecia z telefonu) i RGB na bialym tle (PNG z przezroczystoscia)."""
+    """Rotation by EXIF (phone photos) and RGB on a white background (PNG with transparency)."""
     image = ImageOps.exif_transpose(image)
     if image.mode in ("RGBA", "LA", "P"):
         image = image.convert("RGBA")
@@ -48,7 +48,7 @@ def shrink(image: Image.Image, max_side: int = MAX_SIDE) -> Image.Image:
 
 
 def tiles(image: Image.Image) -> list[Image.Image]:
-    """Dlugi zrzut ekranu -> nakladajace sie fragmenty, zeby tekst nie byl za maly."""
+    """Long screenshot -> overlapping slices so the text is not too small."""
     width, height = image.size
     if height / width <= TALL_RATIO:
         return [shrink(image)]
@@ -83,7 +83,7 @@ def pdf_pages(path: Path, max_pages: int = 3, scale: float = 2.0) -> list[Image.
 
 
 def pdf_page_texts(path: Path, max_pages: int = 3) -> list[str]:
-    """Warstwa tekstowa kazdej strony (pusta lista dla skanow i blednych PDF)."""
+    """Text layer of every page (empty list for scans and broken PDFs)."""
     try:
         from pypdf import PdfReader
 

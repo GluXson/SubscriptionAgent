@@ -1,7 +1,7 @@
-"""Test integracyjny (tylko Windows): prawdziwy proces trzyma blokade zakresu pliku (LockFile przez msvcrt.locking).
+"""Integration test (Windows only): a real process holds a range lock on a file (LockFile via msvcrt.locking).
 
-Uruchamianie recznie: python -m pytest tests/core/test_history_locks_windows.py
-Nie jest czescia selfchecku - zalezy od zachowania systemu i Restart Managera.
+Run manually: python -m pytest tests/core/test_history_locks_windows.py
+It is not part of the selfcheck - it depends on the behaviour of the OS and the Restart Manager.
 """
 
 from __future__ import annotations
@@ -14,7 +14,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-pytestmark = pytest.mark.skipif(sys.platform != "win32", reason="blokady zakresu pliku tylko na Windows")
+pytestmark = pytest.mark.skipif(sys.platform != "win32", reason="file range locks only on Windows")
 
 HOLDER = textwrap.dedent("""
     import msvcrt, sys, time
@@ -54,17 +54,17 @@ def test_locked_sqlite_lock_page_is_zero_filled_and_rest_identical(tmp_path, mon
     import tools.scripts.browser_history as bh
 
     data = bytes(range(256)) * 64
-    source = tmp_path / "plik.bin"
+    source = tmp_path / "file.bin"
     source.write_bytes(data)
     monkeypatch.setattr(bh, "CHUNK", 4096)
     monkeypatch.setattr(bh, "LOCK_REGION", range(8192, 8192 + 512))
     child = hold_lock(source, 8192 + 10, 20)
     try:
-        bh.shared_copy(source, tmp_path / "kopia.bin")
+        bh.shared_copy(source, tmp_path / "copy.bin")
     finally:
         child.kill()
         child.wait()
-    copied = (tmp_path / "kopia.bin").read_bytes()
+    copied = (tmp_path / "copy.bin").read_bytes()
     assert len(copied) == len(data)
     assert copied[8192:8192 + bh.BLOCK] == b"\0" * bh.BLOCK
     assert copied[:8192] == data[:8192] and copied[8192 + bh.BLOCK:] == data[8192 + bh.BLOCK:]

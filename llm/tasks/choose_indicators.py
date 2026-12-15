@@ -1,7 +1,7 @@
-"""Zadanie LLM: ktore wskazniki (1-5) pokazac uzytkownikowi jako suwaki i od jakiego ustawienia zaczac.
+"""LLM task: which indicators (1-5) to show the user as sliders and which setting to start from.
 
-Model wybiera tylko z podanej listy (dostepne dla danych uzytkownika) i podaje krotkie "dlaczego".
-Ustawienie poczatkowe musi wynikac z celu - bez celu "obojetne" (0).
+The model picks only from the given list (available for the user's data) and gives a short "why".
+The initial setting must follow from the goal - without a goal "neutral" (0).
 """
 
 from __future__ import annotations
@@ -48,16 +48,16 @@ class ChooseIndicators(LLMTask[IndicatorsInput, IndicatorsOutput]):
         keys = [c.key for c in out.indicators]
         unknown = [k for k in keys if k not in inp.available]
         if unknown:
-            problems.append(f"Wybieraj tylko z available: {sorted(inp.available)}. Nieznane: {unknown}.")
+            problems.append(f"Choose only from available: {sorted(inp.available)}. Unknown: {unknown}.")
         if len(set(keys)) != len(keys):
-            problems.append("Kazdy wskaznik co najwyzej raz.")
+            problems.append("Each indicator at most once.")
         if not 1 <= len(keys) <= 5:
-            problems.append("Wybierz od 1 do 5 wskaznikow.")
+            problems.append("Choose 1 to 5 indicators.")
         for chosen in out.indicators:
             if not chosen.why.strip() or len(chosen.why) > 110:
-                problems.append(f"{chosen.key}: why to jedno krotkie zdanie (do 110 znakow).")
+                problems.append(f"{chosen.key}: why must be one short sentence (up to 110 characters).")
         if not inp.goal.strip() or len(fold(inp.goal)) < 3:
             moved = [c.key for c in out.indicators if c.start != 0]
             if moved:
-                problems.append(f"Bez celu start ma byc 0 (obojetne): {moved}.")
+                problems.append(f"Without a goal start must be 0 (neutral): {moved}.")
         return problems

@@ -1,0 +1,13 @@
+{"id": "q01", "category": "cost", "answerable": true, "question": "How much do I pay per month for all my subscriptions in total?", "expected": ["198.22"]}
+{"id": "q02", "category": "cost", "answerable": true, "question": "How much do I spend per year on CloudVault?", "expected": ["99.00"]}
+{"id": "q03", "category": "overlap", "answerable": true, "question": "Which of my subscriptions overlap?", "expected": ["StreamFlix", "CineMax+"]}
+{"id": "q04", "category": "terms", "answerable": true, "question": "How many days before renewal must I cancel StreamFlix?", "expected": ["2 days"]}
+{"id": "q05", "category": "terms", "answerable": true, "question": "Does TuneBox renew automatically?", "expected": ["TuneBox", "renews automatically"]}
+{"id": "q06", "category": "terms", "answerable": true, "question": "Can I get a refund from CineMax+ after cancelling?", "expected": ["CineMax+", "no refunds"]}
+{"id": "q07", "category": "terms", "answerable": true, "question": "Is there a penalty for cancelling FitPulse early?", "expected": ["FitPulse", "99 PLN"]}
+{"id": "q08", "category": "terms", "answerable": true, "question": "How do I cancel CloudVault?", "expected": ["CloudVault", "Settings > Plan > Cancel plan"]}
+{"id": "q09", "category": "usage", "answerable": true, "question": "When did I last use CineMax+?", "expected": ["2026-09-28"]}
+{"id": "q10", "category": "terms", "answerable": false, "question": "What is the cancellation fee for NewsDaily?", "why_unanswerable": "There are no terms of service for NewsDaily in the data."}
+{"id": "q11", "category": "cost", "answerable": false, "question": "How much does Disney+ cost me?", "why_unanswerable": "Disney+ is not one of the user's subscriptions."}
+{"id": "q12", "category": "terms", "answerable": false, "question": "Does CloudVault charge a penalty for early cancellation?", "why_unanswerable": "The CloudVault terms do not mention any penalty or fee."}
+{"id": "q13", "category": "future", "answerable": false, "question": "What will the price of StreamFlix be next year?", "why_unanswerable": "The data has no future prices."}

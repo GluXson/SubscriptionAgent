@@ -1,4 +1,4 @@
-"""Wyciaganie warunkow z regulaminu. Kazda wartosc ma doslowny cytat sprawdzony w tekscie."""
+"""Extracting conditions from terms of service. Every value has a verbatim quote checked against the text."""
 
 from __future__ import annotations
 
@@ -13,17 +13,19 @@ from tools.scripts.terms_rag.index import ChunkIndex
 from tools.scripts.terms_rag.sources import TermsDocument
 
 FIELD_QUERIES: dict[str, tuple[str, tuple[str, ...]]] = {
-    "notice_period": ("Okres wypowiedzenia i termin anulowania subskrypcji przed odnowieniem",
-                      ("wypowiedz", "anulow", "rezygnac", "okres rozliczeniow")),
-    "penalty": ("Kara lub oplata za wczesniejsze zakonczenie umowy",
-                ("kar", "oplat", "wczesniejsz", "przedterminow")),
-    "refund": ("Zwrot pieniedzy po anulowaniu subskrypcji", ("zwrot", "zwraca", "refund")),
-    "auto_renewal": ("Automatyczne odnowienie subskrypcji", ("automatycz", "odnawia", "odnowien")),
-    "cancel_method": ("Jak anulowac subskrypcje, gdzie to zrobic", ("anulow", "zrezygnow", "ustawieni", "konto")),
+    "notice_period": ("Notice period and deadline for cancelling the subscription before renewal",
+                      ("notice", "cancel", "terminat", "billing period")),
+    "penalty": ("Penalty or fee for early termination of the contract",
+                ("penalt", "fee", "early", "terminat")),
+    "refund": ("Refund of money after cancelling the subscription", ("refund", "reimburs", "money back")),
+    "auto_renewal": ("Automatic renewal of the subscription", ("automatic", "renew", "renewal")),
+    "cancel_method": ("How to cancel the subscription and where to do it", ("cancel", "settings", "account")),
 }
 
-DURATION_RE = re.compile(r"(\d+)\s*(dni|dnia|dzien|tydzien|tygodni\w*|miesiac\w*|miesiec\w*|miesiecy)")
-NEGATED_PENALTY_RE = re.compile(r"(bez (zadnych )?(kar|oplat)|nie pobier\w* (zadnych )?(kar|oplat)|brak (kar|oplat))")
+DURATION_RE = re.compile(r"(\d+)\s*(days?|weeks?|months?)")
+ANY_TIME = ("at any time", "anytime", "whenever you want")
+NEGATED_PENALTY_RE = re.compile(r"(no (cancellation |termination |early termination )?(fees?|penalt\w*)"
+                                r"|without (any )?(fees?|penalt\w*)|(do|does|will) not charge (any )?(fees?|penalt\w*))")
 
 
 def _squash(text: str) -> str:
@@ -32,15 +34,15 @@ def _squash(text: str) -> str:
 
 def notice_days(text: str) -> int | None:
     folded = fold(text)
-    if "w dowolnym momencie" in folded or "w kazdej chwili" in folded:
+    if any(phrase in folded for phrase in ANY_TIME):
         return 0
     match = DURATION_RE.search(folded)
     if not match:
         return None
     number, unit = int(match.group(1)), match.group(2)
-    if unit.startswith("tydz") or unit.startswith("tygod"):
+    if unit.startswith("week"):
         return number * 7
-    if unit.startswith("miesi"):
+    if unit.startswith("month"):
         return number * 30
     return number
 
@@ -51,31 +53,32 @@ def _derive(terms: Terms) -> Terms:
     if terms.penalty:
         terms.has_penalty = not NEGATED_PENALTY_RE.search(fold(terms.penalty.quote))
     if terms.auto_renewal:
-        terms.renews_automatically = "nie odnawia" not in fold(terms.auto_renewal.quote)
+        folded = fold(terms.auto_renewal.quote)
+        terms.renews_automatically = not any(w in folded for w in ("does not renew", "will not renew", "not renewed"))
     return terms
 
 
 def _rule_field(field: str, text: str) -> TermField | None:
     folded = fold(text)
     if field == "notice_period":
-        if any(w in folded for w in ("wypowiedz", "anulow", "rezygn")) and (
-                DURATION_RE.search(folded) or "w dowolnym momencie" in folded or "w kazdej chwili" in folded):
+        if any(w in folded for w in ("notice", "cancel", "terminat")) and (
+                DURATION_RE.search(folded) or any(phrase in folded for phrase in ANY_TIME)):
             days = notice_days(text)
-            value = "w dowolnym momencie" if days == 0 else (f"{days} dni" if days else "")
-            return TermField(value=value or "patrz cytat", quote=text)
+            value = "at any time" if days == 0 else (f"{days} days" if days else "")
+            return TermField(value=value or "see quote", quote=text)
     elif field == "penalty":
-        if re.search(r"\bkar(a|y|e|ę)?\b", folded) or re.search(r"oplat\w* za (wczesniejsz|przedterminow)", folded):
-            value = "brak kar" if NEGATED_PENALTY_RE.search(folded) else "przewidziana kara/opłata"
+        if re.search(r"\bpenalt(y|ies)\b", folded) or re.search(r"(early )?(termination|cancellation) fee", folded):
+            value = "no penalties" if NEGATED_PENALTY_RE.search(folded) else "penalty/fee applies"
             return TermField(value=value, quote=text)
     elif field == "refund":
-        if "zwrot" in folded or "zwraca" in folded:
-            negative = re.search(r"(nie (zwracamy|przysluguje|dokonujemy)|bez zwrotu|nie podlega\w* zwrotowi)", folded)
-            return TermField(value="brak zwrotu" if negative else "zwrot możliwy", quote=text)
+        if "refund" in folded or "reimburs" in folded:
+            negative = re.search(r"(no refunds?|non-refundable|not (be )?refund\w*|(do|does|will) not (provide|issue|give) (any )?refunds?)", folded)
+            return TermField(value="no refund" if negative else "refund possible", quote=text)
     elif field == "auto_renewal":
-        if "automatycz" in folded and "odnaw" in folded:
-            return TermField(value="odnawia się automatycznie", quote=text)
+        if "automatic" in folded and "renew" in folded:
+            return TermField(value="renews automatically", quote=text)
     elif field == "cancel_method":
-        if any(w in folded for w in ("anulow", "zrezygnow")) and any(w in folded for w in ("ustawieni", "konto", "kontu", "strona", "formularz")):
+        if "cancel" in folded and any(w in folded for w in ("settings", "account", "page", "form")):
             return TermField(value=text[:120], quote=text)
     return None
 

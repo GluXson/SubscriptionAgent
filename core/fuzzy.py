@@ -1,10 +1,10 @@
-"""Mala biblioteka logiki rozmytej (wnioskowanie Mamdaniego).
+"""A small fuzzy-logic library (Mamdani inference).
 
-- zmienne lingwistyczne z trojkatnymi funkcjami przynaleznosci (z "ramionami" na krancach),
-- reguly JEZELI ... I ... TO ..., gdzie I = minimum, a reguly lacza sie przez maksimum,
-- wyostrzanie metoda srodka ciezkosci (centroid).
+- linguistic variables with triangular membership functions (with "shoulders" at the ends),
+- rules IF ... AND ... THEN ..., where AND = minimum and rules are combined with maximum,
+- defuzzification with the centre of gravity (centroid).
 
-Uzywane do zamiany odpowiedzi na suwakach ("raczej tak", "przewaznie"...) na wagi i progi analizy.
+Used to turn slider answers ("rather yes", "mostly"...) into analysis weights and thresholds.
 """
 
 from __future__ import annotations
@@ -14,16 +14,16 @@ from dataclasses import dataclass
 Triangle = tuple[float, float, float]
 
 ANSWER_LEVELS: list[tuple[str, float]] = [
-    ("niekoniecznie", -1.0),
-    ("raczej nie", -0.5),
-    ("obojętne", 0.0),
-    ("raczej tak", 0.5),
-    ("przeważnie", 1.0),
+    ("not necessarily", -1.0),
+    ("rather not", -0.5),
+    ("neutral", 0.0),
+    ("rather yes", 0.5),
+    ("mostly", 1.0),
 ]
 
 
 def triangle(x: float, a: float, b: float, c: float) -> float:
-    """Trojkat (a, b, c); a == b lub b == c oznacza ramie (stale 1 poza wierzcholkiem)."""
+    """Triangle (a, b, c); a == b or b == c means a shoulder (constant 1 beyond the peak)."""
     if x == b:
         return 1.0
     if x < b:
@@ -47,7 +47,7 @@ class Variable:
         return {term: round(triangle(x, *shape), 4) for term, shape in self.terms.items()}
 
     def describe(self, x: float) -> str:
-        """Np. 'raczej tak (60%), przewaznie (40%)'."""
+        """E.g. 'rather yes (60%), mostly (40%)'."""
         active = sorted(((m, t) for t, m in self.memberships(x).items() if m > 0.05), reverse=True)
         if len(active) == 1 or (active and active[0][0] > 0.95):
             return active[0][1]
@@ -91,28 +91,28 @@ def answer_variable(name: str) -> Variable:
     return Variable(name, terms, low=-1.0, high=1.0)
 
 
-MULTIPLIER = Variable("mnoznik", {
-    "mniej": (0.5, 0.6, 0.8),
-    "trochę mniej": (0.65, 0.8, 0.95),
-    "bez zmian": (0.85, 1.0, 1.15),
-    "trochę więcej": (1.05, 1.2, 1.35),
-    "więcej": (1.2, 1.4, 1.5),
+MULTIPLIER = Variable("multiplier", {
+    "less": (0.5, 0.6, 0.8),
+    "a bit less": (0.65, 0.8, 0.95),
+    "unchanged": (0.85, 1.0, 1.15),
+    "a bit more": (1.05, 1.2, 1.35),
+    "more": (1.2, 1.4, 1.5),
 }, low=0.5, high=1.5)
 
-THRESHOLD = Variable("prog_wyniku", {
-    "niski": (0.35, 0.38, 0.45),
-    "lekko niski": (0.4, 0.45, 0.5),
-    "średni": (0.45, 0.5, 0.55),
-    "lekko wysoki": (0.5, 0.55, 0.6),
-    "wysoki": (0.55, 0.62, 0.65),
+THRESHOLD = Variable("score_threshold", {
+    "low": (0.35, 0.38, 0.45),
+    "slightly low": (0.4, 0.45, 0.5),
+    "medium": (0.45, 0.5, 0.55),
+    "slightly high": (0.5, 0.55, 0.6),
+    "high": (0.55, 0.62, 0.65),
 }, low=0.35, high=0.65)
 
-CUT = Variable("prog_rezygnacji", {
-    "ostrożnie": (0.2, 0.25, 0.3),
-    "dość ostrożnie": (0.25, 0.3, 0.35),
-    "umiarkowanie": (0.3, 0.35, 0.4),
-    "dość śmiało": (0.35, 0.42, 0.48),
-    "śmiało": (0.42, 0.5, 0.55),
+CUT = Variable("cut_threshold", {
+    "carefully": (0.2, 0.25, 0.3),
+    "fairly carefully": (0.25, 0.3, 0.35),
+    "moderately": (0.3, 0.35, 0.4),
+    "fairly boldly": (0.35, 0.42, 0.48),
+    "boldly": (0.42, 0.5, 0.55),
 }, low=0.2, high=0.55)
 
 ANSWER_TO_CUT = dict(zip([label for label, _ in ANSWER_LEVELS], CUT.terms))

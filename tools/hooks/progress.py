@@ -1,8 +1,8 @@
-"""Informacje o postepie dla UI.
+"""Progress information for the UI.
 
-UI ustawia sluchacza przez `set_listener`. Zmienna kontekstowa przechodzi do watku
-toola (asyncio.to_thread kopiuje kontekst), wiec toole moga tez wywolac
-`report("...")` w trakcie dlugiej pracy.
+The UI sets a listener through `set_listener`. The context variable passes into the tool
+thread (asyncio.to_thread copies the context), so tools can also call
+`report("...")` during long work.
 """
 
 from __future__ import annotations

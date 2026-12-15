@@ -1,7 +1,7 @@
-"""Uzasadnienie wariantow (LLM) + weryfikacja: najpierw deterministyczna, potem niezalezna instancja modelu.
+"""Explanation of the variants (LLM) + verification: first deterministic, then an independent model instance.
 
-Jesli tekst modelu nie przejdzie weryfikacji, uzytkownik dostaje uzasadnienie z szablonu
-(zawsze zgodne z faktami), a wykryte problemy sa zapisane w Verification.
+If the model's text fails verification, the user gets the template explanation
+(always consistent with the facts), and the problems found are stored in Verification.
 """
 
 from __future__ import annotations
@@ -19,7 +19,7 @@ from llm.tasks.explain_result import (
 from llm.tasks.verify_explanation import VerifyExplanation, VerifyInput
 
 NAME = "explain"
-LABEL = "Uzasadnienie i weryfikacja"
+LABEL = "Explanation and verification"
 CRITICAL = True
 
 
@@ -38,7 +38,7 @@ def facts_for(variant: Variant, items: list[ScoredSubscription]) -> dict:
 
     def describe(decision) -> dict:
         return {"name": decision.name, "monthly_price": str(decision.monthly_price) if decision.monthly_price else None,
-                "dlaczego": decision.reason}
+                "why": decision.reason}
 
     return {
         "variant": selection.title,
@@ -56,15 +56,15 @@ def run(inp: Input) -> Output:
         result = ExplainResult().run(ExplainInput(facts=facts))
         text = result.value or template_explanation(facts)
         source = "llm" if result.source == "llm" else "template"
-        verification = Verification(checks=["liczby z faktow", "nazwy uslug"])
+        verification = Verification(checks=["numbers from facts", "service names"])
 
         if source == "llm":
             extra = numbers_in(text) - allowed_numbers(facts)
             if extra:
-                verification.issues.append(f"Liczby spoza danych: {sorted(map(str, extra))}")
+                verification.issues.append(f"Numbers outside the data: {sorted(map(str, extra))}")
             check = VerifyExplanation().run(VerifyInput(facts=facts, explanation=text))
             if check.value is not None:
-                verification.checks.append("niezalezny weryfikator (LLM)")
+                verification.checks.append("independent verifier (LLM)")
                 if not check.value.ok:
                     verification.issues.extend(check.value.issues)
             verification.ok = not verification.issues
@@ -72,7 +72,7 @@ def run(inp: Input) -> Output:
                 text, source = template_explanation(facts), "template"
         else:
             verification.ok = True
-            verification.checks = ["szablon budowany z faktow"]
+            verification.checks = ["template built from facts"]
 
         out.append(variant.model_copy(update={
             "explanation": text, "explanation_source": source, "verification": verification,

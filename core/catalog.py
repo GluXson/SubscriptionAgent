@@ -1,4 +1,4 @@
-"""Katalog znanych uslug z config/services.toml."""
+"""Catalog of known services from config/services.toml."""
 
 from __future__ import annotations
 
@@ -37,7 +37,7 @@ class Service(BaseModel):
 
 
 def site_of(host: str) -> str:
-    """Domena rejestrowalna (heurystyka bez zewnetrznej listy sufiksow)."""
+    """Registrable domain (a heuristic without an external suffix list)."""
     host = host.lower().strip().strip(".")
     for prefix in ("www.", "m.", "mobile."):
         if host.startswith(prefix):
@@ -65,7 +65,7 @@ def load_catalog() -> tuple[Service, ...]:
 
 
 def find_by_host(host: str) -> Service | None:
-    """Najdluzsze dopasowanie domeny (one.google.com wygrywa z google.com)."""
+    """Longest domain match (one.google.com wins over google.com)."""
     best: tuple[int, Service] | None = None
     for service in load_catalog():
         for domain in service.domains:
@@ -85,7 +85,7 @@ def find_by_name(text: str) -> Service | None:
 
 
 def usage_key(host: str) -> str:
-    """Klucz agregacji: host z katalogu, jesli jest bardziej szczegolowy niz domena."""
+    """Aggregation key: the catalog host if it is more specific than the domain."""
     site = site_of(host)
     service = find_by_host(host)
     if service:
@@ -95,17 +95,16 @@ def usage_key(host: str) -> str:
     return site
 
 
-SUBSCRIPTION_PATH = re.compile(r"subscri|subskryp|abonament|membership|premium|billing|/plans?\b|pricing|cennik"
-                               r"|/upgrade|/renew|odnow|/smart|unlimited|karnet|/pass\b")
-YEARLY_WORDS = re.compile(r"rocz|\brok\b|\bannual|\byear|12\s*mies|\b12\s*m\b")
-MONTHLY_WORDS = re.compile(r"miesi|\bmonth|/\s*mies|\bmies\b")
-BILLED_MONTHLY = re.compile(r"co\s+miesiac|(platn|rozlicz|oplat|obciaz)\w*\s+(co\s+)?miesi|miesieczn\w*\s+(oplat|platn|rat)"
-                            r"|billed\s+monthly|paid\s+monthly|monthly\s+(billing|payment)")
+SUBSCRIPTION_PATH = re.compile(r"subscri|membership|premium|billing|/plans?\b|pricing"
+                               r"|/upgrade|/renew|/smart|unlimited|/pass\b")
+YEARLY_WORDS = re.compile(r"\byearly|\bannual|\byear\b|per year|/\s*y(ea)?r\b|12\s*months?|\b12\s*m\b")
+MONTHLY_WORDS = re.compile(r"\bmonth|/\s*mo\b|\bmo\b")
+BILLED_MONTHLY = re.compile(r"every\s+month|(billed|paid|charged|payable)\s+(every\s+)?month|monthly\s+(billing|payment|instal)")
 
 
 def plan_period(plan: str | None, service_id: str | None = None) -> Period | None:
-    """Okres rozliczen wynikajacy z planu: plan z katalogu albo slowo w nazwie ("roczny", "annual").
-    None, gdy plan nic nie mowi o okresie."""
+    """Billing period implied by the plan: a catalog plan or a word in the name ("yearly", "annual").
+    None when the plan says nothing about the period."""
     if not plan or not plan.strip():
         return None
     from core.textutil import fold

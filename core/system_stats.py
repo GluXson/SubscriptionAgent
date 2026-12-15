@@ -1,7 +1,7 @@
-"""Zuzycie zasobow (RAM, CPU, GPU) i modele zaladowane w Ollamie - dla panelu "Modele" w oknie.
+"""Resource usage (RAM, CPU, GPU) and models loaded in Ollama - for the "Models" panel in the window.
 
-Pomiar w watku w tle co kilka sekund, UI tylko czyta ostatni wynik.
-GPU: nvidia-smi (karty NVIDIA), na Windows awaryjnie liczniki wydajnosci WMI (dowolna karta).
+Measured in a background thread every few seconds; the UI only reads the last result.
+GPU: nvidia-smi (NVIDIA cards), on Windows WMI performance counters as a fallback (any card).
 """
 
 from __future__ import annotations
@@ -64,7 +64,7 @@ class SystemMonitor:
     def _gpu(self) -> tuple[float | None, str]:
         methods = [("nvidia-smi", _nvidia)]
         if platform.system() == "Windows":
-            methods.append(("liczniki Windows", _windows_gpu))
+            methods.append(("Windows counters", _windows_gpu))
         if self._gpu_method:
             methods = [m for m in methods if m[0] == self._gpu_method]
         for name, method in methods:

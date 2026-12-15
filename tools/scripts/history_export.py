@@ -1,16 +1,16 @@
-"""Eksport historii przez przegladarke (Brave, Edge, Vivaldi) - bez czytania plikow bazy.
+"""History export through the browser (Brave, Edge, Vivaldi) - without reading database files.
 
-Jak to dziala:
-1. Lista zainstalowanych przegladarek obslugujacych --load-extension; domyslna przegladarka systemu
-   jest podpisana "(domyslna)" i jako jedyna od razu zaznaczona. Chrome nie jest na liscie - Google
-   usunal --load-extension z wydan oznaczonych marka Chrome.
-2. Przegladarka musi byc zamknieta (inaczej nowe okno trafia do dzialajacego procesu i ignoruje
-   --load-extension) - zamyka ja UI, za zgoda uzytkownika.
-3. Aplikacja zapisuje rozszerzenie do cache/history_export/<losowe>, uruchamia lokalny odbiornik na
-   127.0.0.1 (losowy port) i otwiera przegladarke na stronie zgody. Klikniecie "Zezwol i wyslij"
-   wysyla wizyty (host + sciezka, bez parametrow) tylko do tego odbiornika; wymagany jest jednorazowy
-   kod i naglowek Origin rozszerzenia. Nic nie zostaje zainstalowane na stale.
-4. Wizyty pobierane sa rownolegle partiami; ramki (auto/manual_subframe) sa pomijane.
+How it works:
+1. A list of installed browsers that support --load-extension; the system default browser
+   is labelled "(default)" and is the only one preselected. Chrome is not on the list - Google
+   removed --load-extension from Chrome-branded builds.
+2. The browser must be closed (otherwise the new window goes to the running process and ignores
+   --load-extension) - the UI closes it, with the user's consent.
+3. The app writes the extension to cache/history_export/<random>, starts a local receiver on
+   127.0.0.1 (random port) and opens the browser on a consent page. Clicking "Allow and send"
+   sends the visits (host + path, no parameters) only to that receiver; a one-time
+   code and the extension's Origin header are required. Nothing is installed permanently.
+4. Visits are fetched in parallel batches; frames (auto/manual_subframe) are skipped.
 """
 
 from __future__ import annotations
@@ -36,7 +36,7 @@ from core.settings import get_settings
 from tools.hooks.progress import report
 
 NAME = "history_export"
-LABEL = "Eksport historii z przeglądarki"
+LABEL = "Browser history export"
 CRITICAL = False
 
 MAX_BODY = 200_000_000
@@ -80,11 +80,11 @@ class BrowserOption(BaseModel):
 
     @property
     def label(self) -> str:
-        return f"{self.name} (domyślna)" if self.default else self.name
+        return f"{self.name} (default)" if self.default else self.name
 
 
 def default_browser() -> str | None:
-    """Nazwa domyslnej przegladarki systemu (moze byc spoza listy, np. Chrome) albo None."""
+    """Name of the system default browser (may be outside the list, e.g. Chrome) or None."""
     system = platform.system()
     if system == "Windows":
         try:
@@ -122,8 +122,8 @@ def find_exe(spec: BrowserSpec) -> Path | None:
 
 
 def installed_browsers() -> list[BrowserOption]:
-    """Zainstalowane przegladarki z eksportem. Dokladnie jedna ma selected=True: domyslna, a gdy domyslnej
-    nie ma na liscie - pierwsza."""
+    """Installed browsers with export support. Exactly one has selected=True: the default one or, when the default
+    is not on the list - the first one."""
     default = default_browser()
     options = [BrowserOption(name=spec.name, exe=str(exe), process=spec.process, default=spec.name == default)
                for spec in BROWSERS if (exe := find_exe(spec))]
@@ -199,24 +199,24 @@ async function run({code, days}) {
 """
 PAGE = """<!doctype html><meta charset="utf-8"><title>SubscriptionAgent</title>
 <body style="font:16px sans-serif;max-width:560px;margin:60px auto;background:#1e2124;color:#e5e7eb">
-<h2>SubscriptionAgent prosi o dostęp do historii</h2>
-<p>Odczytane zostaną adresy odwiedzonych stron z ostatnich __DAYS__ dni (bez parametrów zapytań).
-Dane trafiają tylko do aplikacji na tym komputerze (127.0.0.1).</p>
-<button id="ok" disabled style="padding:12px 20px;font-size:16px">Zezwól i wyślij</button>
-<p id="s">Łączę z exporterem…</p>
+<h2>SubscriptionAgent asks for access to your history</h2>
+<p>The addresses of pages visited in the last __DAYS__ days will be read (without query parameters).
+The data goes only to the application on this computer (127.0.0.1).</p>
+<button id="ok" disabled style="padding:12px 20px;font-size:16px">Allow and send</button>
+<p id="s">Connecting to the exporter…</p>
 <script>
 const CODE = "__CODE__";
 const btn = document.getElementById('ok'), s = document.getElementById('s');
 window.addEventListener('message', (e) => {
   if (e.source !== window || !e.data) return;
-  if (e.data.type === 'SA_READY') { btn.disabled = false; s.textContent = 'Exporter gotowy.'; }
+  if (e.data.type === 'SA_READY') { btn.disabled = false; s.textContent = 'Exporter ready.'; }
   if (e.data.type === 'SA_RESULT') {
     const r = e.data.result || {};
-    s.textContent = r.ok ? 'Gotowe! Wysłano wizyt: ' + r.count + '. Możesz zamknąć tę kartę.'
-                         : 'Błąd: ' + JSON.stringify(r);
+    s.textContent = r.ok ? 'Done! Visits sent: ' + r.count + '. You can close this tab.'
+                         : 'Error: ' + JSON.stringify(r);
   }
 });
-btn.onclick = () => { btn.disabled = true; s.textContent = 'Pobieram historię… (to może chwilę potrwać)';
+btn.onclick = () => { btn.disabled = true; s.textContent = 'Fetching history… (this may take a moment)';
   window.postMessage({type: 'SA_APPROVE', code: CODE, days: __DAYS__}, '*'); };
 </script>"""
 
@@ -229,7 +229,7 @@ def write_extension(folder: Path, port: int) -> None:
 
 
 class Receiver:
-    """Lokalny odbiornik: GET /consent (strona zgody), POST /history (tylko z rozszerzenia, z kodem)."""
+    """Local receiver: GET /consent (consent page), POST /history (only from the extension, with the code)."""
 
     def __init__(self, code: str, days: int):
         self.code, self.days, self.data, self.event = code, days, None, threading.Event()
@@ -260,7 +260,7 @@ class Receiver:
                     return self._send(403, {"error": "kod"})
                 size = int(self.headers.get("Content-Length") or 0)
                 if not 0 < size <= MAX_BODY:
-                    return self._send(413, {"error": "rozmiar"})
+                    return self._send(413, {"error": "size"})
                 try:
                     data = json.loads(self.rfile.read(size))
                 except ValueError:
@@ -312,7 +312,7 @@ def clean_orphans() -> None:
 
 
 def cancel() -> None:
-    """Przerywa oczekiwanie na zgode (wywolywane z UI)."""
+    """Cancels waiting for consent (called from the UI)."""
     CANCEL.set()
 
 
@@ -343,11 +343,11 @@ def run(inp: Input) -> Output:
     receiver = Receiver(secrets.token_hex(16), days)
     try:
         write_extension(extension, receiver.port)
-        report(f"Uruchamiam {inp.browser} z exporterem…", NAME)
+        report(f"Starting {inp.browser} with the exporter…", NAME)
         try:
             launch(inp.exe, extension, receiver.consent_url)
         except OSError as error:
-            out.error = f"Nie udało się uruchomić {inp.browser}: {error}"
+            out.error = f"Could not start {inp.browser}: {error}"
             return out
         deadline = time.monotonic() + inp.timeout_s
         while not receiver.event.wait(0.25):
@@ -356,8 +356,8 @@ def run(inp: Input) -> Output:
                 return out
             if time.monotonic() > deadline:
                 out.timed_out = True
-                out.error = (f"Brak danych z {inp.browser}. Jeśli karta pokazuje „Łączę z exporterem…”, "
-                             "ta wersja przeglądarki nie wczytała rozszerzenia.")
+                out.error = (f"No data from {inp.browser}. If the tab shows \"Connecting to the exporter…\", "
+                             "this browser version did not load the extension.")
                 return out
         out.received = True
         out.visits, bad = to_visits(receiver.data, inp.browser)

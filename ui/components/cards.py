@@ -1,4 +1,4 @@
-"""Karty wyswietlane w strumieniu czatu: zestawienie i warianty."""
+"""Cards shown in the chat stream: summary and variants."""
 
 from __future__ import annotations
 
@@ -10,11 +10,11 @@ from ui.components.texts import days_ago, pln
 
 def report_card(report: Report) -> None:
     columns = [
-        {"name": "name", "label": "Usługa", "field": "name", "align": "left"},
+        {"name": "name", "label": "Service", "field": "name", "align": "left"},
         {"name": "plan", "label": "Plan", "field": "plan", "align": "left"},
-        {"name": "monthly", "label": "Miesięcznie", "field": "monthly", "align": "right"},
-        {"name": "yearly", "label": "Rocznie", "field": "yearly", "align": "right"},
-        {"name": "last", "label": "Ostatnie użycie", "field": "last", "align": "left"},
+        {"name": "monthly", "label": "Monthly", "field": "monthly", "align": "right"},
+        {"name": "yearly", "label": "Yearly", "field": "yearly", "align": "right"},
+        {"name": "last", "label": "Last used", "field": "last", "align": "left"},
     ]
     rows = []
     for i, row in enumerate(report.rows):
@@ -26,11 +26,11 @@ def report_card(report: Report) -> None:
             "last": last,
         })
     with ui.card().classes("w-full"):
-        ui.label("Twoje subskrypcje").classes("text-base font-semibold")
+        ui.label("Your subscriptions").classes("text-base font-semibold")
         ui.table(columns=columns, rows=rows, row_key="id").props("flat dense").classes("w-full")
         with ui.row().classes("w-full justify-end gap-6 text-sm text-green-400"):
-            ui.label(f"Razem miesięcznie: {pln(report.total_monthly)}").classes("font-semibold")
-            ui.label(f"Rocznie: {pln(report.total_yearly)}").classes("font-semibold")
+            ui.label(f"Total per month: {pln(report.total_monthly)}").classes("font-semibold")
+            ui.label(f"Yearly: {pln(report.total_yearly)}").classes("font-semibold")
         for note in report.notes:
             ui.label(note).classes("text-xs muted")
 
@@ -47,29 +47,29 @@ def _decision_rows(decisions, action: str) -> None:
                 with ui.row().classes("items-baseline gap-2"):
                     ui.label(decision.name).classes("text-sm font-semibold")
                     if decision.monthly_price is not None:
-                        ui.label(f"{pln(decision.monthly_price)} / mies.").classes("text-xs muted")
+                        ui.label(f"{pln(decision.monthly_price)} / month").classes("text-xs muted")
                 ui.label(decision.reason).classes("text-xs muted wrap-text")
 
 
 def variant_card(variant: Variant, index: int, total: int) -> None:
-    """Wariant jako plaska lista: co usunac i co zostawic (z cala lista uslug), przy kazdej - dlaczego."""
+    """A variant as a flat list: what to remove and what to keep (with the whole service list), each with a reason."""
     selection = variant.selection
     with ui.card().classes("w-full h-full"):
-        ui.label(f"Wariant {index + 1}: {selection.title}").classes("text-base font-semibold grad-text")
-        ui.label("Usuń").classes("text-sm font-semibold text-red-400")
+        ui.label(f"Variant {index + 1}: {selection.title}").classes("text-base font-semibold grad-text")
+        ui.label("Remove").classes("text-sm font-semibold text-red-400")
         _decision_rows(selection.decisions, "cancel")
-        ui.label("Zostaw").classes("text-sm font-semibold text-green-400 mt-2")
+        ui.label("Keep").classes("text-sm font-semibold text-green-400 mt-2")
         _decision_rows(selection.decisions, "keep")
-        ui.label(f"Oszczędność: {pln(selection.monthly_savings)} / mies. ({pln(selection.yearly_savings)} / rok)") \
+        ui.label(f"Savings: {pln(selection.monthly_savings)} / month ({pln(selection.yearly_savings)} / year)") \
             .classes("font-semibold mt-2")
         if variant.explanation:
             ui.markdown(variant.explanation).classes("text-sm")
         verification = variant.verification
         if verification is not None:
             if variant.explanation_source == "llm" and verification.ok:
-                ui.badge("uzasadnienie zweryfikowane", color="green").props("outline")
+                ui.badge("explanation verified", color="green").props("outline")
             elif verification.issues:
-                with ui.expansion("Tekst modelu odrzucony przez weryfikację – pokazano wersję z faktów").classes("text-xs"):
+                with ui.expansion("The model's text was rejected by verification - the fact-based version is shown").classes("text-xs"):
                     for issue in verification.issues:
                         ui.label(f"• {issue}").classes("text-xs")
         for note in selection.notes:

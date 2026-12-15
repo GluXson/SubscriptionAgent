@@ -1,1 +1,1 @@
-"""Kazdy modul w tym pakiecie (bez prefiksu _) to jeden tool - patrz core/registry.py."""
+"""Every module in this package (without the _ prefix) is one tool - see core/registry.py."""

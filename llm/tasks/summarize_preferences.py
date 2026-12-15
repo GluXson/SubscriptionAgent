@@ -1,7 +1,7 @@
-"""Podsumowanie celu i ustawien (po polsku, naturalnie) - przed pytaniem "Czy tak ma zostac?".
+"""Summary of the goal and settings (in natural English) - before the question "Should it stay like this?".
 
-Walidacja: bez kwot i liczb spoza faktow, wszystkie uslugi "zostaw" wymienione,
-zadnych wag/mnoznikow/progow ani wartosci w nawiasach.
+Validation: no amounts or numbers outside the facts, all "keep" services mentioned,
+no weights/multipliers/thresholds or values in brackets.
 """
 
 from __future__ import annotations
@@ -15,7 +15,7 @@ from core.textutil import fold, mentions, numbers_in
 from llm.task import LLMTask
 from llm.tasks.explain_result import allowed_numbers
 
-TECHNICAL = ("mnoznik", "waga", "wagi", "wag ", "prog", "×", "score", "threshold", "fuzzy", "rozmyt")
+TECHNICAL = ("multiplier", "weight", "×", "score", "threshold", "fuzzy", "coefficient")
 
 
 class SummaryInput(BaseModel):
@@ -37,19 +37,19 @@ class SummarizePreferences(LLMTask[SummaryInput, str]):
         problems = []
         folded = fold(out)
         if len(out) < 40:
-            problems.append("Napisz 2-4 pelne zdania.")
+            problems.append("Write 2-4 full sentences.")
         if any(word in folded for word in TECHNICAL) or re.search(r"\([^)]*\d[^)]*\)", out):
-            problems.append("Bez wag, mnoznikow, progow i liczb w nawiasach - pisz zwyklym jezykiem.")
+            problems.append("No weights, multipliers, thresholds or numbers in brackets - write in plain language.")
         extra = numbers_in(out) - allowed_numbers(inp.facts)
         if extra:
-            problems.append(f"Liczby spoza faktow: {sorted(map(str, extra))}.")
+            problems.append(f"Numbers outside the facts: {sorted(map(str, extra))}.")
         if re.search(r"\d\s*(zl|pln|zł)", out, re.I):
-            problems.append("Bez kwot - cel nie opiera sie na kwocie.")
-        missing = [name for name in inp.facts.get("zostaw", []) if not mentions(out, name)]
+            problems.append("No amounts - the goal is not based on an amount.")
+        missing = [name for name in inp.facts.get("keep", []) if not mentions(out, name)]
         if missing:
-            problems.append(f"Wymien uslugi, ktore zostaja: {', '.join(missing)}.")
+            problems.append(f"Mention the services that stay: {', '.join(missing)}.")
         if out.rstrip().endswith("?"):
-            problems.append("Nie koncz pytaniem - pytanie dodaje aplikacja.")
+            problems.append("Do not end with a question - the app adds the question.")
         if re.search(r"^\s*[-*•]|\n\s*[-*•]", out):
-            problems.append("Bez list - zwykle zdania.")
+            problems.append("No lists - plain sentences.")
         return problems

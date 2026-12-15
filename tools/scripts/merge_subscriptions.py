@@ -1,7 +1,7 @@
-"""Laczenie nowych pozycji z lista: ta sama usluga (katalog lub nazwa) nie jest dublowana.
+"""Merging new items into the list: the same service (catalog or name) is not duplicated.
 
-Przyklad: Netflix z historii (bez kwoty) + Netflix z faktury (49,99 zl) -> jedna pozycja z kwota
-z faktury i data ostatniego uzycia z historii.
+Example: Netflix from history (no amount) + Netflix from an invoice (49.99 PLN) -> one item with the amount
+from the invoice and the last-use date from the history.
 """
 
 from __future__ import annotations
@@ -12,7 +12,7 @@ from core.models import Subscription
 from core.textutil import fold
 
 NAME = "merge_subscriptions"
-LABEL = "Łączenie listy subskrypcji"
+LABEL = "Merging the subscription list"
 CRITICAL = True
 
 
@@ -28,14 +28,14 @@ class Output(BaseModel):
     changes: list[str] = Field(default_factory=list)
 
 
-SYMBOLS = {"PLN": "zł", "EUR": "€", "USD": "$", "GBP": "£"}
-PERIODS = {"monthly": "mies.", "yearly": "rok"}
+SYMBOLS = {"PLN": "PLN", "EUR": "€", "USD": "$", "GBP": "£"}
+PERIODS = {"monthly": "month", "yearly": "year"}
 
 
 def _money(sub: Subscription) -> str:
     if sub.price is None:
-        return "bez kwoty"
-    amount = f"{sub.price:.2f}".replace(".", ",")
+        return "no amount"
+    amount = f"{sub.price:.2f}"
     return f"{amount} {SYMBOLS.get(sub.currency, sub.currency)} / {PERIODS.get(sub.period, sub.period)}"
 
 
@@ -56,7 +56,7 @@ def run(inp: Input) -> Output:
             result.append(copy)
             index[_key(copy)] = copy
             added.append(copy.name)
-            changes.append(f"{copy.name}: nowa pozycja – {_money(copy)}")
+            changes.append(f"{copy.name}: new item - {_money(copy)}")
             continue
         before = _money(existing)
         was_history = existing.source == "history"
@@ -65,15 +65,15 @@ def run(inp: Input) -> Output:
             if existing.source == "history":
                 existing.source = new.source
         after = _money(existing)
-        if existing.price is not None and before == "bez kwoty":
-            changes.append(f"{existing.name}: uzupełniono kwotę {after}"
-                           + (" w pozycji z historii." if was_history else ""))
+        if existing.price is not None and before == "no amount":
+            changes.append(f"{existing.name}: filled in the amount {after}"
+                           + (" in the item from history." if was_history else ""))
         elif before != after:
             changes.append(f"{existing.name}: {before} → {after}")
         elif new.price is not None and existing.source == "user" and new.price != existing.price:
-            changes.append(f"{existing.name}: zostaje Twoja kwota {after} (w pliku: {_money(new)}).")
+            changes.append(f"{existing.name}: your amount {after} stays (in the file: {_money(new)}).")
         else:
-            changes.append(f"{existing.name}: bez zmian – ta sama pozycja.")
+            changes.append(f"{existing.name}: no changes - the same item.")
         existing.plan = existing.plan or new.plan
         existing.usage = existing.usage or new.usage
         existing.service_id = existing.service_id or new.service_id

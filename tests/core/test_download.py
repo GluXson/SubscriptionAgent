@@ -1,7 +1,7 @@
-"""Testy pobierania wieloma polaczeniami (core/download.py) i pobierania modeli z rejestru (llm/registry.py).
+"""Tests of multi-connection download (core/download.py) and model download from the registry (llm/registry.py).
 
-Lokalny serwer HTTP: przekierowanie (jak GitHub / rejestr Ollamy -> CDN), zakresy Range, limit predkosci
-na polaczenie. Uruchamianie: python -m pytest tests/core
+A local HTTP server: a redirect (like GitHub / the Ollama registry -> CDN), Range requests, a per-connection
+speed limit. Run: python -m pytest tests/core
 """
 
 from __future__ import annotations

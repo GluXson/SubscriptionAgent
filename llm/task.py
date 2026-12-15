@@ -1,15 +1,15 @@
-"""Bazowa klasa zadania LLM.
+"""Base class of an LLM task.
 
-Kazde uzycie modelu to waskie zadanie o tym samym cyklu:
+Every use of the model is a narrow task with the same cycle:
 
-    prompt systemowy (llm/prompts/<prompt>.md) + dane wejsciowe jako JSON
-    -> wywolanie modelu ze schematem JSON (Ollama `format`)
-    -> parsowanie do modelu pydantic
-    -> walidacja regul biznesowych (validate)
-    -> przy bledzie: informacja zwrotna dla modelu i ponowienie
-    -> gdy nadal zle albo model niedostepny: fallback (deterministyczny) lub None
+    system prompt (llm/prompts/<prompt>.md) + input data as JSON
+    -> model call with a JSON schema (Ollama `format`)
+    -> parsing into a pydantic model
+    -> business-rule validation (validate)
+    -> on error: feedback to the model and a retry
+    -> if still wrong or the model is unavailable: a (deterministic) fallback or None
 
-Model nigdy nie podejmuje decyzji, ktorej Python nie moze sprawdzic.
+The model never makes a decision that Python cannot check.
 """
 
 from __future__ import annotations
@@ -44,7 +44,7 @@ class TaskResult(Generic[Out]):
 
 
 def clean_text(raw: str) -> str:
-    """Tekst z modelu: bez naglowkow markdown, nadmiarowych pustych linii i spacji."""
+    """Text from the model: without markdown headings, extra blank lines and spaces."""
     text = re.sub(r"^#+\s*", "", raw.strip(), flags=re.M)
     text = re.sub(r"\n{3,}", "\n\n", text)
     return re.sub(r"[ \t]{2,}", " ", text).strip()
@@ -84,16 +84,16 @@ class LLMTask(Generic[In, Out]):
         return self.output_model.model_validate_json(raw)
 
     def _guard(self, out: Any) -> list[str]:
-        """Wspolne zabezpieczenia kazdej odpowiedzi tekstowej modelu."""
+        """Common safeguards for every text response of the model."""
         if self.output_model is not None:
             return []
         problems = []
         if not out:
-            problems.append("Odpowiedz jest pusta.")
+            problems.append("The answer is empty.")
         if len(out) > self.max_chars:
-            problems.append(f"Odpowiedz jest za dluga (maksymalnie {self.max_chars} znakow).")
+            problems.append(f"The answer is too long (at most {self.max_chars} characters).")
         if re.search(r"```|^\s*[{\[]|https?://", out, re.M):
-            problems.append("Odpowiedz ma byc zwyklym tekstem: bez kodu, JSON i linkow.")
+            problems.append("The answer must be plain text: no code, JSON or links.")
         return problems
 
     def _finish_without_llm(self, inp: In, attempts: int, errors: list[str]) -> TaskResult[Out]:
@@ -105,13 +105,13 @@ class LLMTask(Generic[In, Out]):
     def run(self, inp: In) -> TaskResult[Out]:
         client = get_client()
         if client is None:
-            return self._finish_without_llm(inp, 0, ["Model jezykowy jest niedostepny."])
+            return self._finish_without_llm(inp, 0, ["The language model is unavailable."])
 
         model = None
         if self.use_vision:
             model = client.vision_model
             if not model:
-                return self._finish_without_llm(inp, 0, ["Brak modelu wizyjnego (llm.vision_model)."])
+                return self._finish_without_llm(inp, 0, ["No vision model (llm.vision_model)."])
 
         schema = self.output_model.model_json_schema() if self.output_model else None
         messages: list[dict] = [
@@ -133,7 +133,7 @@ class LLMTask(Generic[In, Out]):
                 errors.append(str(error))
                 break
             except (ValidationError, ValueError) as error:
-                problems = [f"Odpowiedz niezgodna ze schematem: {error}".splitlines()[0]]
+                problems = [f"The answer does not match the schema: {error}".splitlines()[0]]
 
             if not problems:
                 log_event("llm_task", task=self.name, source="llm", attempts=attempt, errors=errors)
@@ -144,7 +144,7 @@ class LLMTask(Generic[In, Out]):
                 messages += [
                     {"role": "assistant", "content": raw},
                     {"role": "user", "content": json.dumps(
-                        {"bledy": problems, "instrukcja": "Popraw odpowiedz. Uzywaj wylacznie danych wejsciowych."},
+                        {"errors": problems, "instruction": "Fix the answer. Use only the input data."},
                         ensure_ascii=False,
                     )},
                 ]

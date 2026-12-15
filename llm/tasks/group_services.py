@@ -1,7 +1,7 @@
-"""Zadanie LLM: ocena subskrypcji - co daje kazda, ile daje za swoja cene (1-5) i ktore sie dubluja.
+"""LLM task: subscription assessment - what each one gives, how much it gives for its price (1-5) and which ones overlap.
 
-Jedno zapytanie dla calej listy. Python sprawdza spojnosc: kazda nazwa raz, grupy tylko z nazw
-z listy, usluga w co najwyzej jednej grupie, ocena 1-5 z krotkim powodem bez liczb spoza danych.
+One request for the whole list. Python checks consistency: each name once, groups only from names
+on the list, a service in at most one group, a rating 1-5 with a short reason without numbers outside the data.
 """
 
 from __future__ import annotations
@@ -57,29 +57,29 @@ class GroupServices(LLMTask[GroupInput, GroupOutput]):
         if sorted(got) != sorted(expected):
             missing = sorted(set(expected) - set(got))
             extra = sorted(set(got) - set(expected))
-            problems.append(f"services ma zawierac kazda usluge dokladnie raz. Brakuje: {missing}, nadmiarowe: {extra}.")
+            problems.append(f"services must contain every service exactly once. Missing: {missing}, extra: {extra}.")
         unknown = {s.name for s in out.services if not s.known}
         allowed = numbers_in(inp.model_dump_json())
         for item in out.services:
             if not item.does.strip() or len(item.does) > 60 or re.search(r"https?://|[{}<>]", item.does):
-                problems.append(f"{item.name}: does to 2-6 slow po polsku.")
+                problems.append(f"{item.name}: does must be 2-6 English words.")
             if not item.value_reason.strip() or len(item.value_reason) > 120:
-                problems.append(f"{item.name}: value_reason to jedno krotkie zdanie (do 120 znakow).")
+                problems.append(f"{item.name}: value_reason must be one short sentence (up to 120 characters).")
             extra = numbers_in(item.value_reason) - allowed
             if extra:
-                problems.append(f"{item.name}: value_reason zawiera liczby spoza danych ({sorted(map(str, extra))}).")
+                problems.append(f"{item.name}: value_reason contains numbers outside the data ({sorted(map(str, extra))}).")
         placed: set[str] = set()
         for group in out.groups:
             if not group.need.strip() or len(group.need) > 40:
-                problems.append("need to 1-4 slowa.")
+                problems.append("need must be 1-4 words.")
             if len(set(group.members)) != len(group.members):
-                problems.append(f"Grupa '{group.need}' powtarza usluge.")
+                problems.append(f"Group '{group.need}' repeats a service.")
             for member in group.members:
                 if member not in expected:
-                    problems.append(f"'{member}' nie ma na wejsciu - uzywaj dokladnie podanych nazw.")
+                    problems.append(f"'{member}' is not in the input - use exactly the given names.")
                 elif member in placed:
-                    problems.append(f"'{member}' jest w dwoch grupach - kazda usluga w co najwyzej jednej.")
+                    problems.append(f"'{member}' is in two groups - each service in at most one.")
                 elif member in unknown:
-                    problems.append(f"'{member}' ma known=false, wiec nie moze byc w grupie.")
+                    problems.append(f"'{member}' has known=false, so it cannot be in a group.")
                 placed.add(member)
         return problems

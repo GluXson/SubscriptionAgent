@@ -1,1 +1,1 @@
-{"domains": [{"domain": "kino-online.example", "kind": "subscription", "service_name": "Kino Online"}, {"domain": "wiadomosci.example", "kind": "none", "service_name": "wiadomosci.example"}]}
+{"domains": [{"domain": "cinema-online.example", "kind": "subscription", "service_name": "Cinema Online"}, {"domain": "news.example", "kind": "none", "service_name": "news.example"}]}

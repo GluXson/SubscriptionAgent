@@ -1,7 +1,7 @@
-"""Wyglad: ciemnoszary z akcentem zielony -> zolty (gradient).
+"""Look: dark grey with a green -> yellow accent (gradient).
 
-Caly styl jest w warstwie CSS "overrides": NiceGUI uklada style w warstwach (@layer),
-a regula !important spoza warstw przegrywa z kazda warstwa.
+The whole style is in the CSS layer "overrides": NiceGUI arranges styles in layers (@layer),
+and an !important rule outside the layers loses to every layer.
 """
 
 from __future__ import annotations
@@ -30,7 +30,7 @@ body, .q-page, .nicegui-content {{ background: {PAGE}; color: {TEXT}; }}
 .q-linear-progress .q-linear-progress__model {{ background: {GRADIENT} !important; }}
 .q-slider__selection, .q-slider__thumb {{ color: {GREEN}; }}
 
-/* dymki: agent ciemnoszary, uzytkownik gradient; bez "ogonkow" */
+/* bubbles: agent dark grey, user gradient; no "tails" */
 .q-message-text {{ border-radius: 14px !important; padding: 10px 14px !important; }}
 .q-message-text:last-child:before {{ display: none !important; }}
 .q-message-received .q-message-text {{ background: {BUBBLE} !important; color: {TEXT} !important; }}

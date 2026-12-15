@@ -1,4 +1,4 @@
-"""Plugin pytest uruchamiany w osobnym procesie selfchecku: zapisuje wyniki per plik testu do JSON."""
+"""pytest plugin run in the separate selfcheck process: writes per-test-file results to JSON."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ import os
 def _message(text: str) -> str:
     lines = [line.strip() for line in text.strip().splitlines() if line.strip()]
     errors = [line[1:].strip() for line in lines if line.startswith("E ")]
-    return errors[0] if errors else (lines[-1] if lines else "blad")
+    return errors[0] if errors else (lines[-1] if lines else "error")
 
 
 def _tool(nodeid: str) -> str:
@@ -32,7 +32,7 @@ def pytest_runtest_logreport(report) -> None:
 def pytest_collectreport(report) -> None:
     if report.failed and report.nodeid:
         tool = _tool(report.nodeid)
-        _results["failures"].setdefault(tool, []).append(f"Blad importu testu: {_message(report.longreprtext)}")
+        _results["failures"].setdefault(tool, []).append(f"Test import error: {_message(report.longreprtext)}")
 
 
 def pytest_sessionfinish(session, exitstatus) -> None:

@@ -1,6 +1,6 @@
-# Katalog znanych uslug. Ceny sa ORIENTACYJNE - uzytkownik je potwierdza w zestawieniu.
-# requires_subscription: true = strona oznacza oplacona subskrypcje, false = uzytkownik jest dopytywany.
-# contract: monthly | annual | annual_with_penalty | unknown. terms_url: regulamin (gdy terms.fetch_online).
+# Catalog of known services. Prices are APPROXIMATE - the user confirms them in the summary.
+# requires_subscription: true = the site means a paid subscription, false = the user is asked.
+# contract: monthly | annual | annual_with_penalty | unknown. terms_url: terms of service (when terms.fetch_online).
 
 [[service]]
 id = "netflix"
@@ -11,7 +11,7 @@ contract = "monthly"
 default_plan = "Standard"
 terms_url = "https://help.netflix.com/legal/termsofuse"
 plans = [
-    { name = "Standard z reklamami", price = 33.0, period = "monthly" },
+    { name = "Standard with ads", price = 33.0, period = "monthly" },
     { name = "Standard", price = 49.0, period = "monthly" },
     { name = "Premium", price = 67.0, period = "monthly" },
 ]
@@ -24,7 +24,7 @@ requires_subscription = true
 contract = "monthly"
 default_plan = "Standard"
 plans = [
-    { name = "Podstawowy z reklamami", price = 29.99, period = "monthly" },
+    { name = "Basic with ads", price = 29.99, period = "monthly" },
     { name = "Standard", price = 39.99, period = "monthly" },
     { name = "Premium", price = 49.99, period = "monthly" },
 ]
@@ -56,8 +56,8 @@ name = "Canal+ Online"
 domains = ["canalplus.com", "canalplus.pl"]
 requires_subscription = true
 contract = "monthly"
-default_plan = "Seriale i filmy"
-plans = [{ name = "Seriale i filmy", price = 39.0, period = "monthly" }]
+default_plan = "Series and films"
+plans = [{ name = "Series and films", price = 39.0, period = "monthly" }]
 
 [[service]]
 id = "prime_video"
@@ -65,10 +65,10 @@ name = "Amazon Prime"
 domains = ["primevideo.com"]
 requires_subscription = true
 contract = "monthly"
-default_plan = "Prime miesieczny"
+default_plan = "Prime monthly"
 plans = [
-    { name = "Prime miesieczny", price = 10.99, period = "monthly" },
-    { name = "Prime roczny", price = 49.0, period = "yearly" },
+    { name = "Prime monthly", price = 10.99, period = "monthly" },
+    { name = "Prime yearly", price = 49.0, period = "yearly" },
 ]
 
 [[service]]
@@ -95,10 +95,10 @@ name = "YouTube Premium"
 domains = ["youtube.com", "youtu.be"]
 requires_subscription = false
 contract = "monthly"
-default_plan = "Indywidualny"
+default_plan = "Individual"
 plans = [
-    { name = "Indywidualny", price = 29.99, period = "monthly" },
-    { name = "Rodzinny", price = 49.99, period = "monthly" },
+    { name = "Individual", price = 29.99, period = "monthly" },
+    { name = "Family", price = 49.99, period = "monthly" },
 ]
 
 [[service]]
@@ -170,8 +170,8 @@ name = "Empik Go"
 domains = ["empik.com"]
 requires_subscription = false
 contract = "monthly"
-default_plan = "Bez limitu"
-plans = [{ name = "Bez limitu", price = 39.99, period = "monthly" }]
+default_plan = "Unlimited"
+plans = [{ name = "Unlimited", price = 39.99, period = "monthly" }]
 
 [[service]]
 id = "xbox_game_pass"
@@ -191,10 +191,10 @@ name = "PlayStation Plus"
 domains = ["playstation.com"]
 requires_subscription = false
 contract = "annual"
-default_plan = "Essential roczny"
+default_plan = "Essential yearly"
 plans = [
-    { name = "Essential miesieczny", price = 37.0, period = "monthly" },
-    { name = "Essential roczny", price = 289.0, period = "yearly" },
+    { name = "Essential monthly", price = 37.0, period = "monthly" },
+    { name = "Essential yearly", price = 289.0, period = "yearly" },
 ]
 
 [[service]]
@@ -203,8 +203,8 @@ name = "Nintendo Switch Online"
 domains = ["nintendo.com"]
 requires_subscription = false
 contract = "annual"
-default_plan = "Indywidualny roczny"
-plans = [{ name = "Indywidualny roczny", price = 89.0, period = "yearly" }]
+default_plan = "Individual yearly"
+plans = [{ name = "Individual yearly", price = 89.0, period = "yearly" }]
 
 [[service]]
 id = "microsoft_365"
@@ -224,14 +224,14 @@ name = "Adobe Creative Cloud"
 domains = ["adobe.com"]
 requires_subscription = false
 contract = "annual_with_penalty"
-default_plan = "Creative Cloud Pro – roczny, płatny co miesiąc"
+default_plan = "Creative Cloud Pro - yearly, paid monthly"
 plans = [
-    { name = "Creative Cloud Pro – roczny, płatny co miesiąc", price = 80.61, currency = "EUR", period = "monthly", contract = "annual_with_penalty" },
-    { name = "Creative Cloud Pro – roczny, płatny z góry", period = "yearly", currency = "EUR", contract = "annual" },
-    { name = "Creative Cloud Pro – miesięczny, bez zobowiązań", period = "monthly", currency = "EUR", contract = "monthly" },
-    { name = "Pojedyncza aplikacja – roczny, płatny co miesiąc", price = 26.86, currency = "EUR", period = "monthly", contract = "annual_with_penalty" },
-    { name = "Pojedyncza aplikacja – roczny, płatny z góry", period = "yearly", currency = "EUR", contract = "annual" },
-    { name = "Photography (Lightroom + Photoshop) – roczny, płatny co miesiąc", price = 24.59, currency = "EUR", period = "monthly", contract = "annual_with_penalty" },
+    { name = "Creative Cloud Pro - yearly, paid monthly", price = 80.61, currency = "EUR", period = "monthly", contract = "annual_with_penalty" },
+    { name = "Creative Cloud Pro - yearly, prepaid", period = "yearly", currency = "EUR", contract = "annual" },
+    { name = "Creative Cloud Pro - monthly, no commitment", period = "monthly", currency = "EUR", contract = "monthly" },
+    { name = "Single app - yearly, paid monthly", price = 26.86, currency = "EUR", period = "monthly", contract = "annual_with_penalty" },
+    { name = "Single app - yearly, prepaid", period = "yearly", currency = "EUR", contract = "annual" },
+    { name = "Photography (Lightroom + Photoshop) - yearly, paid monthly", price = 24.59, currency = "EUR", period = "monthly", contract = "annual_with_penalty" },
 ]
 
 [[service]]
@@ -288,8 +288,8 @@ name = "Duolingo Super"
 domains = ["duolingo.com"]
 requires_subscription = false
 contract = "annual"
-default_plan = "Super roczny"
-plans = [{ name = "Super roczny", price = 349.0, period = "yearly" }]
+default_plan = "Super yearly"
+plans = [{ name = "Super yearly", price = 349.0, period = "yearly" }]
 
 [[service]]
 id = "linkedin_premium"
@@ -306,8 +306,8 @@ name = "NordVPN"
 domains = ["nordvpn.com", "nordaccount.com"]
 requires_subscription = true
 contract = "annual"
-default_plan = "Basic roczny"
-plans = [{ name = "Basic roczny", price = 199.0, period = "yearly" }]
+default_plan = "Basic yearly"
+plans = [{ name = "Basic yearly", price = 199.0, period = "yearly" }]
 
 [[service]]
 id = "onepassword"
@@ -324,8 +324,8 @@ name = "Patronite"
 domains = ["patronite.pl"]
 requires_subscription = false
 contract = "monthly"
-default_plan = "Prog wsparcia"
-plans = [{ name = "Prog wsparcia", price = 20.0, period = "monthly" }]
+default_plan = "Supporter tier"
+plans = [{ name = "Supporter tier", price = 20.0, period = "monthly" }]
 
 [[service]]
 id = "patreon"
@@ -333,8 +333,8 @@ name = "Patreon"
 domains = ["patreon.com"]
 requires_subscription = false
 contract = "monthly"
-default_plan = "Prog wsparcia"
-plans = [{ name = "Prog wsparcia", price = 20.0, period = "monthly" }]
+default_plan = "Supporter tier"
+plans = [{ name = "Supporter tier", price = 20.0, period = "monthly" }]
 
 [[service]]
 id = "allegro_smart"
@@ -342,10 +342,10 @@ name = "Allegro Smart!"
 domains = ["allegro.pl"]
 requires_subscription = false
 contract = "annual"
-default_plan = "Roczny"
+default_plan = "Yearly"
 plans = [
-    { name = "Roczny", price = 59.90, period = "yearly", contract = "annual" },
-    { name = "Miesięczny", price = 14.99, period = "monthly", contract = "monthly" },
+    { name = "Yearly", price = 59.90, period = "yearly", contract = "annual" },
+    { name = "Monthly", price = 14.99, period = "monthly", contract = "monthly" },
 ]
 
 [[service]]
@@ -354,11 +354,11 @@ name = "Google AI (Gemini)"
 domains = ["gemini.google.com"]
 requires_subscription = false
 contract = "monthly"
-default_plan = "AI Plus – miesięczny"
+default_plan = "AI Plus - monthly"
 plans = [
-    { name = "AI Plus – miesięczny", price = 23.99, period = "monthly" },
-    { name = "AI Plus – roczny", price = 239.99, period = "yearly", contract = "annual" },
-    { name = "AI Pro – miesięczny", price = 97.99, period = "monthly" },
+    { name = "AI Plus - monthly", price = 23.99, period = "monthly" },
+    { name = "AI Plus - yearly", price = 239.99, period = "yearly", contract = "annual" },
+    { name = "AI Pro - monthly", price = 97.99, period = "monthly" },
 ]
 
 [[service]]

@@ -1,12 +1,12 @@
-"""Izolacja testow tooli.
+"""Isolation of tool tests.
 
-Kazdy test:
-- pracuje na tymczasowych data/, cache/ i logs/ (prawdziwe dane uzytkownika sa nietykalne),
-- domyslnie nie ma modelu (sprawdzamy sciezki awaryjne),
-- moze poprosic o `fake_llm`, ktory odtwarza ustalone odpowiedzi zamiast Ollamy.
+Every test:
+- works on temporary data/, cache/ and logs/ (the user's real data is untouchable),
+- has no model by default (we check the fallback paths),
+- can ask for `fake_llm`, which replays fixed answers instead of Ollama.
 
-Katalogi tymczasowe sa w cache/selfcheck zamiast tmp_path pytesta: bez dowiazan
-"pytest-current", ktorych sprzatanie na Windows konczylo sie WinError 5.
+Temporary directories are in cache/selfcheck instead of pytest's tmp_path: no
+"pytest-current" symlinks, whose cleanup on Windows ended with WinError 5.
 """
 
 from __future__ import annotations

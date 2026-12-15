@@ -1,4 +1,4 @@
-"""Usuwanie danych wrazliwych przed zapisem do logow."""
+"""Removing sensitive data before writing to logs."""
 
 from __future__ import annotations
 
@@ -19,9 +19,9 @@ MAX_ITEMS = 20
 def redact_text(text: str) -> str:
     text = URL_RE.sub(r"\1?…", text)
     text = EMAIL_RE.sub("<email>", text)
-    text = LONG_NUMBER_RE.sub("<numer>", text)
+    text = LONG_NUMBER_RE.sub("<number>", text)
     if len(text) > MAX_STRING:
-        text = text[:MAX_STRING] + f"… (+{len(text) - MAX_STRING} znakow)"
+        text = text[:MAX_STRING] + f"… (+{len(text) - MAX_STRING} chars)"
     return text
 
 
@@ -40,7 +40,7 @@ def redact(value: Any, depth: int = 0) -> Any:
         items = list(value)
         out = [redact(v, depth + 1) for v in items[:MAX_ITEMS]]
         if len(items) > MAX_ITEMS:
-            out.append(f"… (+{len(items) - MAX_ITEMS} elementow)")
+            out.append(f"… (+{len(items) - MAX_ITEMS} items)")
         return out
     if isinstance(value, (int, float, bool)) or value is None:
         return value

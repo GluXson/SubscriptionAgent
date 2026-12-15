@@ -1,11 +1,11 @@
-"""Budowanie launchera dla biezacego systemu (Windows -> .exe, Linux -> binarka).
+"""Building the launcher for the current system (Windows -> .exe, Linux -> binary).
 
-Te same komendy w bashu, cmd i PowerShellu (uv nie jest potrzebny):
+The same commands in bash, cmd and PowerShell (uv is not needed):
 
     python -m pip install pyinstaller
     python launcher/build.py
 
-PyInstaller nie kompiluje krzyzowo: plik .exe trzeba zbudowac na Windowsie.
+PyInstaller does not cross-compile: the .exe must be built on Windows.
 """
 
 from __future__ import annotations
@@ -25,7 +25,7 @@ def main() -> int:
     try:
         import PyInstaller  # noqa: F401
     except ImportError:
-        print("Brak PyInstaller. Uruchom: python -m pip install pyinstaller", file=sys.stderr)
+        print("PyInstaller is missing. Run: python -m pip install pyinstaller", file=sys.stderr)
         return 1
 
     windows = platform.system() == "Windows"

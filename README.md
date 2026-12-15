@@ -1,42 +1,100 @@
 # SubscriptionAgent
 
-A local chat assistant that finds your subscriptions and suggests which ones to cancel.
-It collects them from your browser history, PDF invoices, photos and screenshots, and from manual entries. It then
-calculates the cost and shows two ways to save: a balanced option and a more aggressive one.
+**Author:** Jakub Glugla, album number **S495659**
 
-The language model runs on your computer, and your data is never sent anywhere. The project follows one rule:
-**Python decides, the model only helps**. Totals, rules and service selection are calculated in code, so the app
+A local assistant in a chat window that finds your subscriptions and suggests which ones to cancel, plus an agent
+that answers questions about them by choosing tools step by step.
+
+| | |
+|---|---|
+| Report (max 2 pages) | [docs/report.md](docs/report.md) |
+| Architecture and trust boundaries | [docs/architecture.md](docs/architecture.md) |
+| Deliverables per meeting | [docs/deliverables.md](docs/deliverables.md) |
+| Failure before/after a fix | [docs/failure_case.md](docs/failure_case.md) |
+| Evaluation results | [eval/results/summary.md](eval/results/summary.md) |
+| Traces | [traces/README.md](traces/README.md) |
+
+## Course template
+
+The repository is based on the
+[course template](https://github.com/patrykbart/llm-vlm-agents-course-template) (its history is merged).
+Its starter files are added as they are: `src/agent_project/` (`llm.py`, `tracing.py`), `tests/test_setup.py`,
+`.env.example`, `data/`, `evidence/`, `traces/`, `LICENSE`. The app's own structure is unchanged. The agent lives in
+`agent/` and uses only the local Qwen model through Ollama - the template's OpenRouter client is not used.
+Evaluation results are in `eval/results/`, traces in `traces/`.
+
+## Overview
+
+A local assistant in a chat window that finds your subscriptions and suggests which ones to cancel.
+It collects them from the browser history, PDF invoices, photos and screenshots, and from manual entries. Then it
+computes the cost and shows two saving variants: balanced and thriftier.
+
+The language model runs on your computer and your data is not sent anywhere. The project rule is:
+**Python decides, the model only helps**. Totals, rules and the choice of services are computed by code, so the app
 also works without a model. The agent only recommends and never cancels anything.
 
-## Getting started
+## Running
 
-**Windows / Linux** – the launcher is built once (any Python will do):
+**Windows / Linux** - the launcher is built once (any Python will do):
 
 ```
 python -m pip install pyinstaller
 python launcher/build.py
 ```
 
-This produces `SubscriptionAgent.exe` (Windows) or `SubscriptionAgent` (Linux). On first start, the launcher
-downloads uv, Python, the dependencies, the Ollama engine and the models into `runtime/`. On later starts it opens
-the app right away.
+This produces `SubscriptionAgent.exe` (Windows) or `SubscriptionAgent` (Linux). On the first start the launcher
+downloads uv, Python, the dependencies, the Ollama engine and the models into `runtime/`. Later starts open the app
+right away.
 
 **While working on the code:**
 
 ```
+uv sync
 uv run main.py
 ```
 
-On the start screen, choose “Start” (full version) or “Demo” (sample data).
+On the start screen choose "Start" (full version) or "Demo" (sample data).
+
+`uv` not installed? `winget install astral-sh.uv` (or see https://docs.astral.sh/uv/), then open a new terminal.
+
+## Agent (course work)
+
+The agent is separate from the desktop app: it runs from its own command line over the fixed case in
+`eval/fixtures/` and does not change the app's flow.
+
+```
+uv run python -m agent ask "Does TuneBox renew automatically?"                # bounded agent loop (Meeting 1)
+uv run python -m agent ask "Which of my subscriptions overlap?" --tools mcp   # tools through the MCP server (Meeting 2)
+uv run python -m mcp_server.server                                            # the MCP server alone (stdio)
+uv run python -m agent ask "How do I cancel CloudVault?" --mode graph         # LangGraph + FastEmbed (Meeting 3)
+uv run python -m agent vision tests/eval/data/email_xbox.png                  # visual next action (Meeting 4)
+```
+
+The agent uses Ollama with Qwen when it is reachable (`SUBAGENT_LLM_BASE_URL`, default `http://127.0.0.1:11434`);
+when no Ollama runs, it starts the app's own Ollama from `runtime/` (downloading it and the model only if missing).
+`--offline` uses the deterministic policy instead. FastEmbed downloads `BAAI/bge-small-en-v1.5` (~70 MB) on first use;
+`SUBAGENT_EMBEDDER=hashing` forces the offline embedder. OCR in the visual path uses Tesseract when installed.
+
+**Evaluation**
+
+```
+uv run python -m eval.run_eval              # 13 questions (4 unanswerable): loop, loop via MCP, graph
+uv run python -m eval.run_vision_eval       # 9 images incl. a prompt injection
+uv run python -m pytest tests/agent         # agent guarantees: budget, validation, duplicates, grounding, gate, MCP
+```
+
+Committed results and traces come from the offline backend; on a machine with Ollama the commands above add model
+runs labelled with the model name. See [docs/report.md](docs/report.md) for what the numbers do and do not show.
 
 ## Structure and tech stack
 
 **Stack**
 
-- **Python 3.11–3.13**, dependencies and environment: **uv**, launcher: **PyInstaller**
-- **Interface:** **NiceGUI** (chat window), **pywebview** (native window on Windows, a browser on other systems)
-- **Models:** **Ollama** running locally, **Qwen 3.5** (2B / 4B / 9B chosen to match your hardware, also reads images),
+- **Python 3.11-3.13**, dependencies and environment: **uv**, launcher: **PyInstaller**
+- **Interface:** **NiceGUI** (chat window), **pywebview** (native window on Windows, a browser elsewhere)
+- **Models:** **Ollama** running locally, **Qwen 3.5** (2B / 4B / 9B matched to the hardware, also reads images),
   **bge-m3** (search in terms of service)
+- **Agent:** **LangGraph** (workflow), **FastEmbed** (retrieval), **MCP** Python SDK (local server)
 - **Data and validation:** **Pydantic**, **SQLite**, **NumPy**
 - **Files:** **pypdf**, **pypdfium2**, **Pillow** + **pillow-heif**
 - **Other:** **requests**, **psutil**, **pytest**
@@ -44,44 +102,47 @@ On the start screen, choose “Start” (full version) or “Demo” (sample dat
 **Structure**
 
 ```
-main.py          app start-up and conversation flow
-launcher/        launcher (uv → Python → main.py), build.py, make_icon.py
-config/          settings.toml (settings), services.toml (service catalogue)
-core/            data models, settings, paths, tool registry, self-check, fuzzy logic
-tools/scripts/   21 tools – one file or package = one tool
+main.py          app start and the conversation flow
+agent/           agent loop, policies, LangGraph workflow, retrieval, visual path, prompts, CLI
+mcp_server/      local MCP server (stdio, read-only tools)
+eval/            fixed evaluation case, questions, runners, results
+docs/            report, architecture, deliverables index, failure case
+traces/          committed traces of evaluation runs
+launcher/        launcher (uv -> Python -> main.py), build.py, make_icon.py
+config/          settings.toml (settings), services.toml (service catalog)
+core/            data models, settings, paths, tool registry, selfcheck, fuzzy logic
+tools/scripts/   21 tools - one file or package = one tool
 tools/hooks/     around every tool: validation, cache, anonymisation, logs, progress
 llm/             Ollama handling, client, model tasks (tasks/), prompts
-demo/            demo version: sample data and a PDF bank statement
+demo/            demo version: sample data and a statement PDF
 ui/              chat window and components
-tests/           tools/ (run on every start), core/, eval/ (model evaluation), user/
-data/            your data – database, uploaded files, terms of service
-cache/           safe to delete at any time
+tests/           tools/ (on every start), core/, agent/, eval/ (model evaluation), user/
+data/            your data - database, uploaded files, terms of service
+cache/           can be deleted at any time
 runtime/         uv, Python, Ollama, models
-logs/            app, self-check and Ollama logs
+logs/            application, selfcheck and Ollama logs
 ```
 
-## More information
+## Additional information
 
 ### How it works
 
-1. **Preparation** – every tool is tested, Ollama is checked and missing models are downloaded.
-2. **Browser history** – Brave, Edge and Vivaldi export it through a temporary extension. Other browsers
-   (Chrome, Firefox, Opera…) are read from their files. Paid services go straight onto the list. Services that
-   also have a free tier (e.g. YouTube, Spotify) go to a “do you pay for this?” question.
-3. **Invoices, photos, screenshots** – the model reads the amounts, and Python checks that each amount actually
-   appears in the document.
-4. **Manual entry** – several items at once.
-5. **Summary** – edit the list and see a table of monthly and yearly costs.
-6. **Goal and sliders** – what matters to you: value for money, usage, overlapping services, avoiding penalties, price.
-7. **Analysis** – two options, each a Remove / Keep list with a reason next to every service.
-8. **Start over** – go back to your preferences or start from scratch.
+1. **Preparing** - every tool is tested, Ollama is checked, missing models are downloaded.
+2. **Browser history** - Brave, Edge and Vivaldi export it through a temporary extension. Other browsers
+   (Chrome, Firefox, Opera…) are read from files. Paid services go straight to the list; those that also work for
+   free (e.g. YouTube, Spotify) go to the question "do you pay for them?".
+3. **Invoices, photos, screenshots** - the model reads the amounts, Python checks that every amount is in the document.
+4. **Manual adding** - several items at once.
+5. **Summary** - an editable list and a table of monthly and yearly costs.
+6. **Goal and sliders** - what matters to you: value for money, usage, overlapping services, avoiding penalties, price.
+7. **Analysis** - two variants, each as a Remove / Keep list with a reason for every service.
+8. **Start over** - back to the preferences or from scratch.
 
 ### Demo version
 
-The whole flow on made-up data, without reading the history or files on your computer. The history, a bank
-statement (`demo/wyciagi_subskrypcje_skan.pdf`) and manual entries are prepared in advance. The analysis works
-just like in the full version. After the result you can restart the demo, go back to your preferences or switch
-to the full version.
+The whole flow on made-up data, without reading history or files from your computer. The history, the bank
+statement (`demo/statement_scan.pdf`, generated by `demo/make_statement.py`) and the manual entries are prepared in
+advance; the analysis works as in the full version.
 
 ### Flags
 
@@ -90,38 +151,38 @@ to the full version.
 --headless         browser without opening it automatically
 --port N           server port
 --no-llm           no model, rules only
---selfcheck-only   run the tool tests only
+--selfcheck-only   tool tests only
 --skip-selfcheck   start without the tool tests
---diag-history     diagnostics for reading browser history
+--diag-history     browser history read diagnostics
 ```
 
 The launcher passes them on, e.g. `SubscriptionAgent.exe --no-llm`.
 
 ### Settings
 
-Settings live in `config/settings.toml`. The most important ones:
+Settings are in `config/settings.toml`. The most important ones:
 
-- `llm.mode` – `local`, `external` or `off`
-- `llm.model` – `auto` or any Ollama model
-- `ui.window` – `auto`, `native` or `browser`
-- `history.since_days` – how many days of history to use
-- `terms.fetch_online` – download services' terms of service from the internet
+- `llm.mode` - `local`, `external` or `off`
+- `llm.model` - `auto` or any Ollama model
+- `ui.window` - `auto`, `native` or `browser`
+- `history.since_days` - how many days of history to use
+- `terms.fetch_online` - downloading terms of service from the internet
 
-The `SUBAGENT_LLM_MODE`, `SUBAGENT_LLM_BASE_URL` and `SUBAGENT_UI_WINDOW` environment variables override the file.
+The variables `SUBAGENT_LLM_MODE`, `SUBAGENT_LLM_BASE_URL` and `SUBAGENT_UI_WINDOW` override the file.
 
-### Tests
+### Testing
 
 ```
-python -m pytest tests/core                      # downloads, history, demo
-python -m tests.eval.run --models qwen3.5:4b     # evaluate a model on sample documents
+python -m pytest tests/tools tests/core tests/agent
+python -m tests.eval.run --models qwen3.5:4b      # model evaluation of the pipeline tasks on sample documents
 ```
 
-The tests in `tests/tools/` run every time the app starts. A tool that fails its test is disabled. If it's a
-critical tool, the app doesn't start.
+Tests in `tests/tools/` run at every application start. A tool that fails its test is disabled; if it is a critical
+tool, the application does not start.
 
 ### Limitations
 
-- Prices in the service catalogue are approximate – you confirm the amounts on the list.
+- Prices in the service catalog are approximate - you confirm amounts on the list.
 - Only the first 3 pages of a PDF are read.
-- Resuming an interrupted session isn't supported yet.
-- On macOS, Ollama has to be installed manually.
+- Resuming an interrupted session is not ready yet.
+- On macOS Ollama has to be installed manually.

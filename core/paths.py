@@ -1,8 +1,8 @@
-"""Jedyne miejsce, ktore zna uklad katalogow projektu.
+"""The only place that knows the project directory layout.
 
-Toole i hooki pobieraja sciezki przez `paths.data`, `paths.cache` itd. w chwili
-wywolania (nie jako stale przy imporcie), dzieki czemu testy moga przekierowac
-dane i cache do katalogu tymczasowego (`paths.sandbox`).
+Tools and hooks get paths through `paths.data`, `paths.cache` etc. at call
+time (not as constants at import), so tests can redirect
+data and cache to a temporary directory (`paths.sandbox`).
 """
 
 from __future__ import annotations
@@ -72,7 +72,7 @@ class Paths:
 
     @contextmanager
     def sandbox(self, base: Path):
-        """Tymczasowo przekierowuje data/, cache/ i logs/ (uzywane w testach)."""
+        """Temporarily redirects data/, cache/ and logs/ (used in tests)."""
         saved = (self.data, self.cache, self.logs)
         self.data, self.cache, self.logs = base / "data", base / "cache", base / "logs"
         self.ensure()
@@ -86,7 +86,7 @@ paths = Paths()
 
 
 def expand(raw: str) -> Path:
-    """Rozwija %ZMIENNE%, $ZMIENNE i ~ niezaleznie od systemu."""
+    """Expands %VARIABLES%, $VARIABLES and ~ regardless of the OS."""
     value = raw
     for name, env_value in os.environ.items():
         value = value.replace(f"%{name}%", env_value)

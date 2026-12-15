@@ -1,4 +1,4 @@
-"""Klient Ollamy: chat ze schematem JSON, embeddingi, pobieranie modeli, cache odpowiedzi."""
+"""Ollama client: chat with a JSON schema, embeddings, model download, response cache."""
 
 from __future__ import annotations
 
@@ -34,8 +34,8 @@ class LLMClient(Protocol):
 KEEP_ALIVE = "30m"
 
 PULL_STATUS = {
-    "pulling": "pobieranie…", "verifying": "weryfikacja…", "writing": "zapisywanie…",
-    "success": "gotowe", "removing": "porządkowanie…",
+    "pulling": "downloading…", "verifying": "verifying…", "writing": "writing…",
+    "success": "done", "removing": "cleaning up…",
 }
 
 
@@ -68,7 +68,7 @@ class OllamaClient:
                 raise LLMError(f"Ollama {response.status_code}: {detail[:300]}")
             payload = response.json()
         except (requests.RequestException, ValueError) as error:
-            raise LLMError(f"Blad polaczenia z Ollama: {error}") from error
+            raise LLMError(f"Connection error with Ollama: {error}") from error
         if isinstance(payload, dict) and payload.get("error"):
             raise LLMError(str(payload["error"]))
         return payload
@@ -79,14 +79,14 @@ class OllamaClient:
             response.raise_for_status()
             return {_full_name(m["name"]) for m in response.json().get("models", [])}
         except (requests.RequestException, ValueError, KeyError) as error:
-            raise LLMError(f"Nie mozna pobrac listy modeli: {error}") from error
+            raise LLMError(f"Cannot get the model list: {error}") from error
 
     def ensure_model(self, name: str, on_progress: Callable[[str, float | None], None] | None = None,
                      models_dir: Path | None = None) -> bool:
-        """Zwraca True, jesli model trzeba bylo pobrac.
+        """Returns True if the model had to be downloaded.
 
-        models_dir (wlasna Ollama w runtime/): warstwy modelu pobieramy najpierw sami, wieloma polaczeniami
-        (llm/registry.py) - pelna predkosc lacza. Potem `pull` Ollamy tylko je rozpoznaje i zapisuje manifest.
+        models_dir (own Ollama in runtime/): we first download the model layers ourselves, with many connections
+        (llm/registry.py) - full link speed. Then Ollama's `pull` only recognises them and writes the manifest.
         """
         full = _full_name(name)
         if full in self._known:
@@ -116,7 +116,7 @@ class OllamaClient:
             log_event("model_prefetch_failed", model=name, error=str(error))
 
     def pull(self, name: str, on_progress: Callable[[str, float | None], None] | None = None) -> None:
-        """Pobiera model; postep liczony lacznie dla wszystkich warstw (bajty pobrane / bajty razem)."""
+        """Downloads a model; progress is counted across all layers (bytes downloaded / bytes total)."""
         layers: dict[str, tuple[int, int]] = {}
         try:
             with requests.post(
@@ -139,11 +139,11 @@ class OllamaClient:
                     size = sum(t for _, t in layers.values())
                     status = item.get("status", "")
                     if status.startswith("pulling") and size:
-                        on_progress(f"{done / 1e9:.2f} / {size / 1e9:.2f} GB".replace(".", ","), 0.9 * done / size)
+                        on_progress(f"{done / 1e9:.2f} / {size / 1e9:.2f} GB", 0.9 * done / size)
                     else:
                         on_progress(PULL_STATUS.get(status.split(" ")[0], status), None)
         except (requests.RequestException, ValueError) as error:
-            raise LLMError(f"Nie udalo sie pobrac modelu {name}: {error}") from error
+            raise LLMError(f"Could not download model {name}: {error}") from error
 
     def chat(self, messages: list[dict], *, schema: dict | None = None, images: list[str] | None = None,
              model: str | None = None, task: str = "", max_tokens: int | None = None) -> str:
@@ -187,9 +187,9 @@ class OllamaClient:
             payload = self._post("/api/chat", body)
         content = (payload.get("message") or {}).get("content")
         if not isinstance(content, str) or not content.strip():
-            raise LLMError("Model zwrocil pusta odpowiedz.")
+            raise LLMError("The model returned an empty response.")
         if payload.get("done_reason") == "length":
-            raise LLMError("Odpowiedz ucieta przez limit dlugosci.")
+            raise LLMError("Answer cut off by the length limit.")
 
         log_event(
             "llm_call", task=task, model=model, cached=False,
@@ -203,7 +203,7 @@ class OllamaClient:
         return content
 
     def warm_up(self, model: str | None = None) -> None:
-        """Wczytuje model do pamieci z wyprzedzeniem (pierwsze prawdziwe pytanie nie czeka na wczytanie)."""
+        """Loads the model into memory in advance (the first real question does not wait for loading)."""
         try:
             self._post("/api/generate", {"model": model or self.model, "keep_alive": KEEP_ALIVE}, timeout=300)
         except LLMError:
@@ -212,12 +212,12 @@ class OllamaClient:
     def embed(self, texts: list[str], *, model: str | None = None) -> list[list[float]]:
         model = model or self.embed_model
         if not model:
-            raise LLMError("Model embeddingów jest wyłączony.")
+            raise LLMError("The embedding model is disabled.")
         self.ensure_model(model)
         payload = self._post("/api/embed", {"model": model, "input": texts})
         vectors = payload.get("embeddings")
         if not isinstance(vectors, list) or len(vectors) != len(texts):
-            raise LLMError("Nieprawidlowa odpowiedz /api/embed.")
+            raise LLMError("Invalid /api/embed response.")
         return vectors
 
 
@@ -234,7 +234,7 @@ def get_client() -> LLMClient | None:
 
 
 def fingerprint() -> str:
-    """Identyfikuje aktualny model (uzywane w kluczu cache tooli z USES_LLM)."""
+    """Identifies the current model (used in the cache key of tools with USES_LLM)."""
     client = _client
     if client is None:
         return "llm-off"

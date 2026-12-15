@@ -1,4 +1,4 @@
-"""Zadanie LLM: dane z faktury (usluga, kwota, waluta, okres), sprawdzane z kwotami z tekstu PDF."""
+"""LLM task: invoice data (service, amount, currency, period), checked against the amounts in the PDF text."""
 
 from __future__ import annotations
 
@@ -12,9 +12,9 @@ from core.catalog import find_by_name
 from core.textutil import find_amounts, fold
 from llm.task import LLMTask
 
-TOTAL_WORDS = [("do zaplaty", "amount due", "to pay", "naleznosc"), ("brutto", "gross", "total"),
-               ("razem", "suma", "kwota", "amount")]
-NOT_TOTAL = ("netto", "net ", "vat", "podatek", "tax", "rabat", "discount")
+TOTAL_WORDS = [("amount due", "total due", "to pay", "balance due"), ("gross", "total"),
+               ("sum", "amount")]
+NOT_TOTAL = ("net ", "net:", "vat", "tax", "discount")
 LEGAL = re.compile(r"(?<!\w)(sp\.?\s*z\s*o\.?\s*o\.?|s\.a\.|b\.v\.|bv|sa|ltd\.?|limited|llc|inc\.?|gmbh|ab|"
                    r"international|operations|polska|poland|ireland)(?!\w)", re.I)
 
@@ -34,16 +34,16 @@ class InvoiceOutput(BaseModel):
 
 def guess_period(text: str) -> Literal["monthly", "yearly", "unknown"]:
     folded = fold(text)
-    if re.search(r"\b(roczn|rok\b|12 mies|annual|yearly)", folded):
+    if re.search(r"\b(annual|yearly|per year|12 months)", folded):
         return "yearly"
-    if re.search(r"(miesi|monthly|/mies)", folded):
+    if re.search(r"(month|/mo\b)", folded):
         return "monthly"
     return "unknown"
 
 
 def amounts_from_text(text: str) -> tuple[Decimal, str] | None:
-    """Kwota do zaplaty: najpierw linie "do zaplaty", potem "brutto/total", potem "razem/suma/kwota"
-    (bez linii z netto i VAT); gdy brak - najwieksza kwota z waluta."""
+    """Amount due: first lines with "amount due", then "gross/total", then "sum/amount"
+    (skipping lines with net and VAT); if none - the largest amount with a currency."""
     lines = [(fold(line), line) for line in text.splitlines()]
     for words in TOTAL_WORDS:
         for folded, line in reversed(lines):
@@ -60,7 +60,7 @@ def amounts_from_text(text: str) -> tuple[Decimal, str] | None:
 
 
 def seller_name(text: str) -> str:
-    """Nazwa sprzedawcy z pierwszej linii dokumentu, bez formy prawnej ("DAZN Limited" -> "DAZN")."""
+    """Seller name from the first line of the document, without the legal form ("DAZN Limited" -> "DAZN")."""
     for line in text.splitlines():
         line = line.strip()
         if len(line) >= 2 and not any(ch.isdigit() for ch in line[:3]):
@@ -83,13 +83,13 @@ class ExtractInvoiceText(LLMTask[InvoiceInput, InvoiceOutput]):
     def validate(self, inp: InvoiceInput, out: InvoiceOutput) -> list[str]:
         problems = []
         if out.amount <= 0:
-            problems.append("amount musi byc dodatnia kwota z faktury.")
+            problems.append("amount must be a positive amount from the invoice.")
         if not out.service.strip():
-            problems.append("Podaj nazwe uslugi (service).")
+            problems.append("Give the service name (service).")
         if inp.text:
             in_text = {value.quantize(Decimal("0.01")) for value, _, _ in find_amounts(inp.text)}
             if Decimal(str(out.amount)).quantize(Decimal("0.01")) not in in_text:
-                problems.append(f"Kwota {out.amount} nie wystepuje w tekscie faktury.")
+                problems.append(f"Amount {out.amount} does not occur in the invoice text.")
         return problems
 
     def fallback(self, inp: InvoiceInput) -> InvoiceOutput | None:

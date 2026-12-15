@@ -1,10 +1,10 @@
-"""API czatu dla main.py: kazda metoda pokazuje cos w oknie, a metody async czekaja na uzytkownika.
+"""Chat API for main.py: every method shows something in the window, and async methods wait for the user.
 
-    await chat.preparing(runtime)            -> ekran przygotowania (Ollama + modele) z paskiem postepu
-    await chat.start_screen(tytul)           -> ekran Start / Demo ('start' albo 'demo')
-    await chat.choose("Pytanie?", {...})     -> kod wybranej odpowiedzi
-    await chat.subscription_list(...)        -> zestawienie z edycja
-    chat.table(raport), chat.variants(warianty)
+    await chat.preparing(runtime)            -> preparing screen (Ollama + models) with a progress bar
+    await chat.start_screen(title)           -> Start / Demo screen ('start' or 'demo')
+    await chat.choose("Question?", {...})    -> code of the chosen answer
+    await chat.subscription_list(...)        -> editable summary
+    chat.table(report), chat.variants(variants)
 """
 
 from __future__ import annotations
@@ -24,7 +24,7 @@ from ui import theme
 from ui.components import cards, forms, overlays
 from ui.components.list_editor import ListEditor
 
-BOT = "Asystent"
+BOT = "Assistant"
 
 
 @dataclass
@@ -51,7 +51,7 @@ class Chat:
         with ui.header().classes("app-header items-center px-4 py-2"):
             ui.image("/static/icon.png").classes("w-8 h-8")
             ui.label(title).classes("text-lg font-semibold grad-text")
-            self._demo_chip = ui.chip("Tryb demo – przykładowe dane", icon="science") \
+            self._demo_chip = ui.chip("Demo mode - sample data", icon="science") \
                 .props("outline dense color=yellow-6").classes("text-xs")
             self._demo_chip.set_visibility(False)
             ui.space()
@@ -109,19 +109,19 @@ class Chat:
         self.notice(text, "error")
 
     def details(self, summary: str, title: str, text: str) -> None:
-        """Krotka informacja + rozwijane szczegoly (np. raport diagnostyczny) z przyciskiem 'Kopiuj'."""
+        """Short information + expandable details (e.g. a diagnostic report) with a 'Copy' button."""
         with self.stream:
             with ui.column().classes("w-full max-w-[85%] gap-1"):
                 ui.label(summary).classes("notice notice-warning")
                 with ui.expansion(title, icon="description").classes("w-full details-box").props("dense"):
                     ui.label(text).classes("details-text")
-                    ui.button("Kopiuj", icon="content_copy",
+                    ui.button("Copy", icon="content_copy",
                               on_click=lambda: (ui.clipboard.write(text), ui.notify("Skopiowano"))) \
                         .props("flat dense no-caps color=green")
         self._scroll()
 
     def changes_bar(self, summary: str, items: list[str], warnings: list[str] | None = None) -> None:
-        """Jeden zolty pasek z podsumowaniem i rozwijana lista zmian (np. po wgraniu faktur)."""
+        """One yellow bar with a summary and an expandable list of changes (e.g. after uploading invoices)."""
         with self.stream:
             with ui.expansion(summary, icon="published_with_changes").classes("w-full max-w-[85%] changes-bar") \
                     .props("dense expand-icon-class=text-yellow-300"):
@@ -144,11 +144,11 @@ class Chat:
         self._tick()
 
     def _tick(self) -> None:
-        """Gdy model pracuje dluzej niz chwile: 'Model mysli… 12 s' (zeby bylo widac, ze cos sie dzieje)."""
+        """When the model works for longer than a moment: 'Model is thinking… 12 s' (so it is visible that something is happening)."""
         busy = ACTIVITY.current()
         if busy and busy[1] >= 1.0:
             label, seconds = busy
-            self._thinking.text = f"{label} – model myśli… {seconds:.0f} s"
+            self._thinking.text = f"{label} - model is thinking… {seconds:.0f} s"
         else:
             self._thinking.text = ""
         self._status.set_visibility(bool(self._status_text))
@@ -156,7 +156,7 @@ class Chat:
         self._status_row.set_visibility(bool(self._status_text or self._thinking.text))
 
     def on_progress(self, event: ProgressEvent) -> None:
-        """Wywolywane z watku toola - przekazujemy do petli UI."""
+        """Called from the tool thread - we hand it over to the UI loop."""
         def apply() -> None:
             if event.state == "start":
                 self.status(f"{event.label}…")
@@ -165,14 +165,14 @@ class Chat:
         self._loop.call_soon_threadsafe(apply)
 
     def attach_runtime(self, runtime: LocalRuntime, monitor=None) -> None:
-        """Panel 'Modele': rola i stan kazdego modelu + zuzycie RAM, GPU i CPU (po najechaniu)."""
-        roles = (("model", "Logika i rozmowa"), ("vision_model", "Odczyt zdjęć i faktur (OCR)"),
-                 ("embed_model", "Wyszukiwanie w regulaminach"))
-        status_text = {"done": "gotowy", "active": "pobieranie…", "pending": "oczekuje", "failed": "niedostępny",
-                       "skipped": "pominięty"}
+        """'Models' panel: the role and state of each model + RAM, GPU and CPU usage (on hover)."""
+        roles = (("model", "Logic and conversation"), ("vision_model", "Reading photos and invoices (OCR)"),
+                 ("embed_model", "Search in terms of service"))
+        status_text = {"done": "ready", "active": "downloading…", "pending": "waiting", "failed": "unavailable",
+                       "skipped": "skipped"}
 
         def percent(value) -> str:
-            return f"{value:.0f}%" if value is not None else "brak danych"
+            return f"{value:.0f}%" if value is not None else "no data"
 
         def refresh() -> None:
             snap = monitor.snapshot if monitor else None
@@ -186,24 +186,24 @@ class Chat:
                     if not name:
                         continue
                     step = next((s for s in runtime.steps if s.key == key), None)
-                    state = status_text.get(step.status, step.status) if step else "wyłączony"
+                    state = status_text.get(step.status, step.status) if step else "disabled"
                     full = name if ":" in name else f"{name}:latest"
                     loaded = snap.loaded.get(full) if snap else None
                     if loaded:
                         vram = loaded["size_vram"] / loaded["size"] if loaded["size"] else 0
-                        state += f", w pamięci ({'GPU' if vram > 0.5 else 'CPU'})"
+                        state += f", in memory ({'GPU' if vram > 0.5 else 'CPU'})"
                     ui.label(f"{role}: {name} – {state}").classes("text-xs")
                 ui.separator().classes("my-1")
-                ui.label("Zużycie").classes("font-semibold text-green-400")
+                ui.label("Usage").classes("font-semibold text-green-400")
                 if snap:
                     ram = percent(snap.ram)
                     if snap.ram_used_gb:
-                        ram += f" ({snap.ram_used_gb:.1f} / {snap.ram_total_gb:.1f} GB)".replace(".", ",")
+                        ram += f" ({snap.ram_used_gb:.1f} / {snap.ram_total_gb:.1f} GB)"
                     ui.label(f"RAM: {ram}").classes("text-xs")
                     ui.label(f"GPU: {percent(snap.gpu)}").classes("text-xs")
                     ui.label(f"CPU: {percent(snap.cpu)}").classes("text-xs")
                 else:
-                    ui.label("brak danych").classes("text-xs")
+                    ui.label("no data").classes("text-xs")
 
         refresh()
         ui.timer(2.0, refresh)
@@ -216,7 +216,7 @@ class Chat:
         await future
 
     async def start_screen(self, title: str) -> str:
-        """Zwraca 'start' (pelna wersja) albo 'demo'."""
+        """Returns 'start' (full version) or 'demo'."""
         future = self._new_future()
         overlay = overlays.start_overlay(title, self._resolve)
         mode = await future
@@ -224,23 +224,23 @@ class Chat:
         return mode
 
     def set_demo(self, on: bool) -> None:
-        """Znacznik 'Tryb demo' w naglowku."""
+        """'Demo mode' badge in the header."""
         self._demo_chip.set_visibility(on)
 
     def reset(self) -> None:
-        """Czysci rozmowe (bez przeladowania strony) - przed kolejna rozmowa w tym samym oknie."""
+        """Clears the conversation (without reloading the page) - before another conversation in the same window."""
         self.stream.clear()
         self.status(None)
         self._enable_input(False)
         self.client.run_javascript("window.scrollTo({top: 0})")
 
     async def restart_choice(self, demo: bool = False) -> str:
-        """Po kliknieciu 'Zacznij od nowa'. Pelna wersja: 'preferences' albo 'restart'.
-        Demo: 'preferences', 'demo' (demo od zera) albo 'real' (przejscie do pelnej wersji)."""
+        """After clicking 'Start over'. Full version: 'preferences' or 'restart'.
+        Demo: 'preferences', 'demo' (demo from scratch) or 'real' (switch to the full version)."""
         while True:
             future = self._new_future()
             with self.stream:
-                button = ui.button("Zacznij od nowa", icon="refresh", on_click=lambda: self._resolve("open")) \
+                button = ui.button("Start over", icon="refresh", on_click=lambda: self._resolve("open")) \
                     .props("outline no-caps color=green")
             self._scroll()
             await future
@@ -260,9 +260,9 @@ class Chat:
         if self._future is not None and not self._future.done():
             self._future.set_result(value)
 
-    def _enable_input(self, enabled: bool, placeholder: str = "Napisz odpowiedź…",
-                      locked: str = "Chwileczkę…") -> None:
-        """Pole wiadomosci: aktywne tylko, gdy mozna cos napisac; inaczej wyraznie zablokowane."""
+    def _enable_input(self, enabled: bool, placeholder: str = "Write a reply…",
+                      locked: str = "Just a moment…") -> None:
+        """Message field: active only when something can be written; otherwise clearly locked."""
         self._input.props(f'placeholder="{placeholder if enabled else locked}"')
         self._input.set_enabled(enabled)
         self._send_button.set_enabled(enabled)
@@ -280,9 +280,9 @@ class Chat:
             self._resolve(Reply(text=text))
 
     async def ask(self, question: str, quick: list[str] | None = None,
-                  placeholder: str = "Napisz odpowiedź…", allow_text: bool = True,
+                  placeholder: str = "Write a reply…", allow_text: bool = True,
                   tiles: list[tuple[str, str]] | None = None) -> Reply:
-        """tiles: (tytul, tekst celu) - kafelki-podpowiedzi; klikniecie wysyla tekst jak wpisana odpowiedz."""
+        """tiles: (title, goal text) - suggestion tiles; a click sends the text like a typed answer."""
         self.status(None)
         self.say(question)
         future = self._new_future()
@@ -303,7 +303,7 @@ class Chat:
                                 ui.icon("lightbulb").classes("text-xl text-yellow-400")
                                 ui.label(title).classes("font-semibold grad-text")
                             ui.label(text).classes("text-sm muted")
-        self._enable_input(allow_text, placeholder, locked="Wybierz jedną z opcji powyżej ↑")
+        self._enable_input(allow_text, placeholder, locked="Choose one of the options above ↑")
         self._scroll()
         reply: Reply = await future
         self._enable_input(False)
@@ -312,18 +312,18 @@ class Chat:
         self.user_says(reply.text)
         return reply
 
-    async def confirm(self, question: str, yes: str = "Tak", no: str = "Nie") -> bool:
+    async def confirm(self, question: str, yes: str = "Yes", no: str = "No") -> bool:
         reply = await self.ask(question, quick=[yes, no], allow_text=False)
         return reply.quick == yes
 
     async def choose(self, question: str, options: dict[str, str]) -> str:
-        """options: kod -> etykieta przycisku. Zwraca kod."""
+        """options: code -> button label. Returns the code."""
         reply = await self.ask(question, quick=list(options.values()), allow_text=False)
         return next(code for code, label in options.items() if label == reply.quick)
 
     async def _card(self, build: Callable[[Callable[[Any], None]], None]) -> Any:
         self.status(None)
-        self._enable_input(False, locked="Użyj formularza powyżej ↑")
+        self._enable_input(False, locked="Use the form above ↑")
         future = self._new_future()
         with self.stream:
             build(self._resolve)
@@ -331,22 +331,22 @@ class Chat:
         return await future
 
     async def choose_browser(self, options: list) -> tuple[str, str | None]:
-        """Karta z lista przegladarek (dokladnie jedna zaznaczona). Zwraca (akcja, nazwa)."""
+        """Card with the list of browsers (exactly one selected). Returns (action, name)."""
         action, name = await self._card(lambda done: forms.browser_choice_card(options, done))
-        self.user_says({"export": f"Pobierz historię z: {name}", "files": "Odczytaj historię z plików",
-                        "skip": "Pomiń historię"}[action])
+        self.user_says({"export": f"Get history from: {name}", "files": "Read history from files",
+                        "skip": "Skip history"}[action])
         return action, name
 
     async def wait_or_cancel(self, text: str, work: Awaitable[Any], on_cancel: Callable[[], None],
-                             cancel_label: str = "Anuluj") -> tuple[Any, bool]:
-        """Czeka na `work`, pokazujac przycisk anulowania. Zwraca (wynik, czy_anulowano)."""
+                             cancel_label: str = "Cancel") -> tuple[Any, bool]:
+        """Waits for `work` while showing a cancel button. Returns (result, was_cancelled)."""
         self.say(text)
         future = self._new_future()
         with self.stream:
             with ui.row().classes("gap-2 pl-2") as buttons:
                 ui.button(cancel_label, on_click=lambda: self._resolve(True)) \
                     .props("outline rounded no-caps color=green")
-        self._enable_input(False, locked="Czekam na przeglądarkę…")
+        self._enable_input(False, locked="Waiting for the browser…")
         self._scroll()
         task = asyncio.ensure_future(work)
         await asyncio.wait({task, future}, return_when=asyncio.FIRST_COMPLETED)
@@ -364,40 +364,40 @@ class Chat:
         return result, cancelled
 
     async def checklist(self, candidates: list[Candidate]) -> list[Subscription]:
-        self.say("Te strony działają także bez subskrypcji, więc nie wiem, czy za nie płacisz. "
-                 "Kwoty i plany uzupełnisz w zestawieniu.")
+        self.say("These sites also work without a subscription, so I don't know whether you pay for them. "
+                 "You will fill in amounts and plans in the summary.")
         chosen = await self._card(lambda done: forms.checklist_card(candidates, done))
-        self.user_says(", ".join(s.name for s in chosen) if chosen else "Nie płacę za żadną z nich.")
+        self.user_says(", ".join(s.name for s in chosen) if chosen else "I don't pay for any of them.")
         return chosen
 
     async def upload_files(self, save: Callable[[str, bytes], Path]) -> list[Path]:
         files = await self._card(lambda done: forms.upload_card(save, done))
-        self.user_says(f"Wgrano plików: {len(files)}" if files else "Pomijam pliki.")
+        self.user_says(f"Files uploaded: {len(files)}" if files else "Skipping files.")
         return files
 
     async def demo_upload(self, file_name: str, pages: list[Path]) -> list[str]:
-        """Wersja demo: karta wgrywania z dolaczonym przykladowym plikiem. Zwraca [nazwa pliku]."""
+        """Demo version: an upload card with an attached sample file. Returns [file name]."""
         files = await self._card(lambda done: forms.demo_upload_card(file_name, pages, done))
-        self.user_says(f"Wgrano plików: {len(files)}")
+        self.user_says(f"Files uploaded: {len(files)}")
         return files
 
     async def manual_dialog(self, prefill: list[Subscription] | None = None, note: str = "") -> list[Subscription]:
-        """Osobne okno (dialog) do recznego dodania wielu subskrypcji. prefill: wiersze wpisane z gory (demo)."""
+        """Separate window (dialog) for adding many subscriptions manually. prefill: prefilled rows (demo)."""
         self.status(None)
         with self.stream:
             dialog = forms.manual_dialog(prefill, note)
         added = await dialog
         dialog.delete()
-        self.user_says("Dodano: " + ", ".join(s.name for s in added) if added else "Nie dodaję ręcznie.")
+        self.user_says("Added: " + ", ".join(s.name for s in added) if added else "I'm not adding any manually.")
         return added or []
 
     async def subscription_list(self, subscriptions: list[Subscription]) -> ListAction:
-        """Zestawienie z edycja wszystkich danych + pole czatu na poprawki tekstem."""
+        """Summary with editing of all data + a chat field for text corrections."""
         self.status(None)
         future = self._new_future()
         with self.stream:
             editor = ListEditor(subscriptions, lambda items: self._resolve(ListAction("next", items)))
-        self._enable_input(True, "Poprawka tekstem, np. „Netflix kosztuje 33 zł”…")
+        self._enable_input(True, "Text correction, e.g. \"Netflix costs 33 PLN\"…")
         self._scroll()
         result = await future
         self._enable_input(False)
@@ -409,7 +409,7 @@ class Chat:
 
     async def sliders(self, questions, levels: list[str]) -> dict[str, float]:
         answers = await self._card(lambda done: forms.sliders_card(questions, levels, done))
-        self.user_says("Ustawione.")
+        self.user_says("Done.")
         return answers
 
     def table(self, report: Report) -> None:

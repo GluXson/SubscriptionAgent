@@ -1,4 +1,4 @@
-"""Zawsze dwa rozwiazania do pokazania: zrownowazone i oszczedniejsze (solver dba, zeby sie roznily)."""
+"""Always two solutions to show: balanced and thriftier (the solver makes sure they differ)."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from pydantic import BaseModel
 from core.models import Preferences, Selection, Variant
 
 NAME = "variants"
-LABEL = "Przygotowanie wariantów"
+LABEL = "Preparing variants"
 CRITICAL = True
 
 ORDER = ("balanced", "thrifty")
@@ -28,5 +28,5 @@ def run(inp: Input) -> Output:
     chosen = [by_strategy[k] for k in ORDER if k in by_strategy] or inp.selections[:2]
     variants = [Variant(selection=s) for s in chosen]
     if len(variants) == 2 and set(variants[0].selection.cancel) == set(variants[1].selection.cancel):
-        return Output(variants=variants, reason="Oba warianty są takie same – nie ma więcej rozsądnych cięć.")
-    return Output(variants=variants, reason="Drugi wariant tnie śmielej.")
+        return Output(variants=variants, reason="Both variants are the same - there are no more sensible cuts.")
+    return Output(variants=variants, reason="The second variant cuts more boldly.")

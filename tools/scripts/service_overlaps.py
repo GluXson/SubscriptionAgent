@@ -1,8 +1,8 @@
-"""Ocena subskrypcji przez model: co daje kazda, ile daje za swoja cene (1-5) i ktore sie dubluja.
+"""Subscription assessment by the model: what each one gives, how much it gives for its price (1-5) and which ones overlap.
 
-Model zna uslugi. Python sprawdza tylko spojnosc (kazda nazwa z listy, kazda usluga w co najwyzej
-jednej grupie, ocena 1-5). Bez modelu nie ma grup ani ocen - decyzja opiera sie wtedy na uzywaniu i cenie.
-Wynik jest zapamietywany dla tej samej listy (wywoluja go goal_suggestions, preference_questions i scoring).
+The model knows the services. Python only checks consistency (each name from the list, each service in at most
+one group, a rating 1-5). Without the model there are no groups or ratings - the decision is then based on usage and price.
+The result is memoised for the same list (it is called by goal_suggestions, preference_questions and scoring).
 """
 
 from __future__ import annotations
@@ -16,7 +16,7 @@ from llm.client import get_client
 from llm.tasks.group_services import GroupInput, GroupServices, ServiceRef
 
 NAME = "service_overlaps"
-LABEL = "Ocena, które usługi się dublują"
+LABEL = "Assessing which services overlap"
 CRITICAL = False
 USES_LLM = True
 

@@ -1,4 +1,4 @@
-"""Walidacja wejscia i wyjscia toola wzgledem jego schematow Input/Output."""
+"""Validation of the tool input and output against its Input/Output schemas."""
 
 from __future__ import annotations
 

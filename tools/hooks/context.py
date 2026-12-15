@@ -1,4 +1,4 @@
-"""Kontekst wywolania toola przekazywany kolejnym hookom."""
+"""Tool-call context passed to the successive hooks."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ if TYPE_CHECKING:
 
 @dataclass
 class HookContext:
-    """Stan jednego wywolania toola, wspoldzielony przez wszystkie hooki."""
+    """State of one tool call, shared by all hooks."""
 
     spec: ToolSpec
     kwargs: dict[str, Any]

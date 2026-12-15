@@ -1,4 +1,4 @@
-"""Indeks fragmentow regulaminu: embeddingi z Ollamy (cache/rag) albo, bez modelu, slowa kluczowe."""
+"""Index of terms chunks: embeddings from Ollama (cache/rag) or, without a model, keywords."""
 
 from __future__ import annotations
 

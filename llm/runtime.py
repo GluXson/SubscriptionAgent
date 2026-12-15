@@ -1,8 +1,8 @@
-"""Uruchamianie modelu: wlasna Ollama w runtime/ (Windows, Linux) albo istniejacy serwer.
+"""Starting the model: own Ollama in runtime/ (Windows, Linux) or an existing server.
 
-`prepare()` dziala PRZED oknem aplikacji: sprawdza Ollame (brak -> pobiera), uruchamia ja
-i pobiera modele (glowny, wizyjny, embeddingi). Jesli cokolwiek sie nie uda, aplikacja
-dziala dalej w trybie bez modelu (toole uzywaja regul zamiast LLM).
+`prepare()` runs BEFORE the application window: it checks Ollama (missing -> downloads it), starts it
+and downloads the models (main, vision, embeddings). If anything fails, the application
+keeps working in no-model mode (tools use rules instead of the LLM).
 """
 
 from __future__ import annotations
@@ -46,7 +46,7 @@ DOWNLOAD_SHARE = 0.85
 
 @dataclass
 class Step:
-    """Jeden krok przygotowania - pokazywany na liscie w oknie aplikacji."""
+    """One preparation step - shown in a list in the application window."""
 
     key: str
     label: str
@@ -66,14 +66,14 @@ def _asset_name() -> str:
         return f"ollama-windows-{_arch()}.zip"
     if system == "Linux":
         return f"ollama-linux-{_arch()}.tar.zst"
-    raise LLMError("Automatyczne pobieranie Ollamy dziala na Windows i Linux. "
-                   "Na macOS zainstaluj Ollame recznie albo ustaw llm.mode = \"external\".")
+    raise LLMError("Automatic Ollama download works on Windows and Linux. "
+                   "On macOS install Ollama manually or set llm.mode = \"external\".")
 
 
 def _safe_target(base: Path, name: str) -> Path:
     target = (base / name).resolve()
     if not target.is_relative_to(base.resolve()):
-        raise LLMError(f"Archiwum zawiera niedozwolona sciezke: {name}")
+        raise LLMError(f"The archive contains a forbidden path: {name}")
     return target
 
 
@@ -96,28 +96,28 @@ class LocalRuntime:
         self._done = threading.Event()
         self.steps = self._plan()
         if with_selfcheck:
-            self.steps.insert(0, Step("selfcheck", "Test narzędzi"))
+            self.steps.insert(0, Step("selfcheck", "Tool test"))
 
     def _plan(self) -> list[Step]:
         mode = self.settings.mode
         if mode == "off":
-            return [Step("off", "Model językowy", "skipped", detail="wyłączony w ustawieniach")]
-        steps = [Step("engine", "Połączenie z serwerem Ollama" if mode == "external" else "Silnik Ollama")]
+            return [Step("off", "Language model", "skipped", detail="disabled in settings")]
+        steps = [Step("engine", "Connection to the Ollama server" if mode == "external" else "Ollama engine")]
         if mode == "local":
-            steps.append(Step("server", "Uruchomienie serwera modeli"))
+            steps.append(Step("server", "Starting the model server"))
         for key in ("model", "vision_model", "embed_model"):
             if getattr(self.settings, key):
                 steps.append(Step(key, self._label(key)))
         return steps
 
     def _label(self, key: str) -> str:
-        label = {"model": "Model językowy", "vision_model": "Model do faktur i zdjęć",
-                 "embed_model": "Model do regulaminów"}[key]
+        label = {"model": "Language model", "vision_model": "Model for invoices and photos",
+                 "embed_model": "Model for terms of service"}[key]
         name = getattr(self.settings, key)
-        return f"{label} ({'dobór do sprzętu' if name == 'auto' else name})"
+        return f"{label} ({'matched to hardware' if name == 'auto' else name})"
 
     def _resolve_models(self) -> None:
-        """Konkretne modele zamiast "auto" (wykrywanie sprzetu trwa chwile - dlatego w watku w tle)."""
+        """Concrete models instead of "auto" (hardware detection takes a moment - hence the background thread)."""
         from llm.models import resolve
 
         self.settings = resolve(self.settings)
@@ -129,7 +129,7 @@ class LocalRuntime:
         return next(s for s in self.steps if s.key == key)
 
     def _step_set(self, key: str, status: str, detail: str = "", progress: float | None = None) -> None:
-        """Postep aktywnego kroku nigdy nie spada (kolejne fazy - rozpakowanie, weryfikacja - go nie cofaja)."""
+        """Progress of the active step never goes down (later phases - unpacking, verification - do not move it back)."""
         step = self.step(key)
         if status == "active" and step.status == "active" and step.progress is not None:
             progress = step.progress if progress is None else max(step.progress, progress)
@@ -165,31 +165,31 @@ class LocalRuntime:
             self.message, self.progress = message, progress
 
     def prepare(self) -> bool:
-        """Blokujaco: Ollama (sprawdz -> pobierz -> uruchom) i wszystkie modele. Postep w self.steps.
+        """Blocking: Ollama (check -> download -> start) and all models. Progress in self.steps.
 
-        Model glowny jest wymagany (bez niego tryb regul). Brak modelu wizyjnego lub embeddingow
-        wylacza tylko te funkcje.
+        The main model is required (without it: rules mode). A missing vision or embedding model
+        only disables those features.
         """
         current = "engine"
         try:
             mode = self.settings.mode
             if mode == "off":
-                self._set(State.OFF, "Model wyłączony w ustawieniach.")
+                self._set(State.OFF, "Model disabled in settings.")
                 return False
 
-            self._set(State.STARTING, "Sprawdzanie silnika Ollama…")
-            self._step_set("engine", "active", "sprawdzanie…")
+            self._set(State.STARTING, "Checking the Ollama engine…")
+            self._step_set("engine", "active", "checking…")
             if mode == "external":
                 self.base_url = self.settings.base_url.rstrip("/") or "http://127.0.0.1:11434"
                 self._wait_for_server(timeout=15)
                 self._step_set("engine", "done", self.base_url)
             else:
                 binary = self._find_or_download()
-                self._step_set("engine", "done", "gotowy")
+                self._step_set("engine", "done", "ready")
                 current = "server"
-                self._step_set("server", "active", "uruchamianie…")
+                self._step_set("server", "active", "starting…")
                 self._serve(binary)
-                self._step_set("server", "done", "działa")
+                self._step_set("server", "done", "running")
 
             self._resolve_models()
             client = OllamaClient(self.base_url, self.settings)
@@ -197,35 +197,35 @@ class LocalRuntime:
                 name = getattr(self.settings, key)
                 if not name or (key == "vision_model" and name == self.settings.model):
                     if name and key == "vision_model":
-                        self._step_set(key, "done", "ten sam model co główny")
+                        self._step_set(key, "done", "same model as the main one")
                     continue
                 current = key
                 self._set(State.PULLING)
-                self._step_set(key, "active", "sprawdzanie…")
+                self._step_set(key, "active", "checking…")
                 try:
                     downloaded = client.ensure_model(
                         name, on_progress=lambda text, fraction, k=key: self._step_set(k, "active", text, fraction),
                         models_dir=self.models_dir if mode == "local" else None)
-                    self._step_set(key, "done", "pobrany" if downloaded else "już był pobrany")
+                    self._step_set(key, "done", "downloaded" if downloaded else "already downloaded")
                 except LLMError as error:
                     if key == "model":
                         raise
                     setattr(client, key, "")
-                    self._step_set(key, "failed", "niedostępny – funkcja wyłączona")
-                    self.warnings.append(f"Model {name} niedostępny ({error}) – ta funkcja jest wyłączona.")
+                    self._step_set(key, "failed", "unavailable - feature disabled")
+                    self.warnings.append(f"Model {name} unavailable ({error}) - this feature is disabled.")
                     log_event("runtime_model_failed", model=name, error=str(error))
 
             set_client(client)
             threading.Thread(target=client.warm_up, name="warm-up", daemon=True).start()
-            self._set(State.READY, f"Model {self.settings.model} gotowy.")
+            self._set(State.READY, f"Model {self.settings.model} ready.")
             log_event("runtime_ready", base_url=self.base_url, warnings=self.warnings)
             return True
         except Exception as error:
-            self._set(State.FAILED, f"Model niedostępny: {error}")
+            self._set(State.FAILED, f"Model unavailable: {error}")
             self._step_set(current, "failed", str(error)[:160])
             for step in self.steps:
                 if step.status == "pending":
-                    step.status, step.detail = "skipped", "pominięte"
+                    step.status, step.detail = "skipped", "skipped"
             log_event("runtime_failed", error=str(error))
             self.stop()
             return False
@@ -233,7 +233,7 @@ class LocalRuntime:
             self._done.set()
 
     def log_progress(self, interval: float = 1.0) -> None:
-        """Postep do logs/app.log (watek w tle) - przydatne przy diagnozie."""
+        """Progress to logs/app.log (background thread) - useful for diagnostics."""
         def loop() -> None:
             last = ""
             while not self.done:
@@ -246,12 +246,12 @@ class LocalRuntime:
         threading.Thread(target=loop, name="runtime-log", daemon=True).start()
 
     def start_background(self, before: Callable[[LocalRuntime], bool] | None = None) -> None:
-        """Watek w tle: najpierw `before` (np. selfcheck), potem prepare(). Okno startuje od razu."""
+        """Background thread: first `before` (e.g. selfcheck), then prepare(). The window starts immediately."""
         def work() -> None:
             if before is not None and not before(self):
                 for step in self.steps:
                     if step.status == "pending":
-                        step.status, step.detail = "skipped", "pominięte"
+                        step.status, step.detail = "skipped", "skipped"
                 self.state = State.FAILED
                 self._done.set()
                 return
@@ -293,14 +293,14 @@ class LocalRuntime:
                 if platform.system() != "Windows":
                     candidate.chmod(0o755)
                 return candidate
-        raise LLMError("Po rozpakowaniu nie znaleziono pliku ollama.")
+        raise LLMError("The ollama binary was not found after unpacking.")
 
     def _download(self) -> None:
         asset = _asset_name()
         self.ollama_dir.mkdir(parents=True, exist_ok=True)
         archive = paths.cache_dir("downloads") / asset
-        self._set(State.DOWNLOADING, "Pobieranie silnika Ollama…", 0.0)
-        self._step_set("engine", "active", "pobieranie…", 0.0)
+        self._set(State.DOWNLOADING, "Downloading the Ollama engine…", 0.0)
+        self._step_set("engine", "active", "downloading…", 0.0)
 
         from core.download import download, human
 
@@ -340,7 +340,7 @@ class LocalRuntime:
             archive.unlink(missing_ok=True)
 
     def _serve(self, binary: Path) -> None:
-        self._set(State.STARTING, "Uruchamianie lokalnego serwera modelu…")
+        self._set(State.STARTING, "Starting the local model server…")
         self.models_dir.mkdir(parents=True, exist_ok=True)
         port = _free_port()
         self.base_url = f"http://127.0.0.1:{port}"
@@ -367,10 +367,10 @@ class LocalRuntime:
         deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
             if self._process is not None and self._process.poll() is not None:
-                raise LLMError("Serwer Ollama zakonczyl dzialanie (szczegoly: logs/ollama.log).")
+                raise LLMError("The Ollama server stopped (details: logs/ollama.log).")
             try:
                 requests.get(f"{self.base_url}/api/tags", timeout=2).raise_for_status()
                 return
             except requests.RequestException:
                 time.sleep(0.5)
-        raise LLMError(f"Serwer modelu nie odpowiada pod {self.base_url}.")
+        raise LLMError(f"The model server does not respond at {self.base_url}.")

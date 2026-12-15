@@ -1,9 +1,9 @@
-"""Test kazdego toola przy kazdym uruchomieniu.
+"""A test of every tool on every start.
 
-- kazdy tool w tools/scripts musi miec tests/tools/test_<nazwa>.py (brak = blad),
-- testy dzialaja w osobnym procesie, na fixtures i w katalogu tymczasowym (bez Ollamy, bez sieci),
-- nieudany test toola z CRITICAL = True zatrzymuje program,
-- nieudany test innego toola wylacza go - main pomija jego etap.
+- every tool in tools/scripts must have tests/tools/test_<name>.py (missing = error),
+- tests run in a separate process, on fixtures and in a temporary directory (no Ollama, no network),
+- a failed test of a tool with CRITICAL = True stops the program,
+- a failed test of another tool disables it - main skips its stage.
 """
 
 from __future__ import annotations
@@ -34,16 +34,16 @@ class SelfcheckReport:
         return not self.critical_failed
 
     def summary(self) -> str:
-        lines = [f"Selfcheck: {len(self.passed)} tooli OK, {len(self.failed)} z bledem ({self.duration_s:.1f} s)"]
+        lines = [f"Selfcheck: {len(self.passed)} tools OK, {len(self.failed)} failed ({self.duration_s:.1f} s)"]
         for name, problems in self.failed.items():
-            kind = "KRYTYCZNY" if name in self.critical_failed else "wylaczony"
-            lines.append(f"  - {name} ({kind}): {problems[0] if problems else 'blad'}")
+            kind = "CRITICAL" if name in self.critical_failed else "disabled"
+            lines.append(f"  - {name} ({kind}): {problems[0] if problems else 'error'}")
         return "\n".join(lines)
 
 
 def _run_pytest(test_dir) -> tuple[dict | None, str]:
-    """pytest w OSOBNYM procesie: nie miesza globalnego stanu aplikacji (sciezki testowe, stdout,
-    a NiceGUI po wykryciu zaimportowanego pytesta przechodzi w tryb testowy)."""
+    """pytest in a SEPARATE process: it does not mix up the global application state (test paths, stdout,
+    and NiceGUI switches to test mode after detecting an imported pytest)."""
     out_file = paths.cache_dir("selfcheck") / "results.json"
     out_file.unlink(missing_ok=True)
     env = os.environ.copy()
@@ -57,7 +57,7 @@ def _run_pytest(test_dir) -> tuple[dict | None, str]:
                                 errors="replace", creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         log = result.stdout + result.stderr
     except (OSError, subprocess.SubprocessError) as error:
-        return None, f"Nie udalo sie uruchomic testow: {error}"
+        return None, f"Could not run the tests: {error}"
     if not out_file.is_file():
         return None, log
     return json.loads(out_file.read_text(encoding="utf-8")), log
@@ -82,12 +82,12 @@ def run_selfcheck(registry: Registry = tools) -> SelfcheckReport:
 
     failures: dict[str, list[str]] = dict(results["failures"]) if results else {}
     for name in report.missing_tests:
-        failures.setdefault(name, []).append("Brak testu toola.")
+        failures.setdefault(name, []).append("The tool has no test.")
     if results is None:
-        last = report.log.strip().splitlines()[-1] if report.log.strip() else "brak wyniku"
-        failures["pytest"] = [f"pytest nie uruchomil testow: {last}"]
+        last = report.log.strip().splitlines()[-1] if report.log.strip() else "no result"
+        failures["pytest"] = [f"pytest did not run the tests: {last}"]
     elif results["exitstatus"] not in (0, 1) and not failures:
-        failures["pytest"] = [f"pytest zakonczyl sie kodem {results['exitstatus']}"]
+        failures["pytest"] = [f"pytest exited with code {results['exitstatus']}"]
 
     for name, problems in failures.items():
         report.failed[name] = problems

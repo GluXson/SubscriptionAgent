@@ -1,4 +1,4 @@
-"""Sprawdza, ktore przegladarki sa uruchomione (otwarta przegladarka blokuje plik historii)."""
+"""Checks which browsers are running (an open browser locks the history file)."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ import subprocess
 from pydantic import BaseModel, Field
 
 NAME = "running_browsers"
-LABEL = "Sprawdzanie otwartych przeglądarek"
+LABEL = "Checking open browsers"
 CRITICAL = False
 
 PROCESSES = {
@@ -65,7 +65,7 @@ def run(inp: Input) -> Output:
     try:
         names = inp.process_names if inp.process_names is not None else list_processes()
     except (OSError, subprocess.SubprocessError) as error:
-        return Output(checked=False, note=f"Nie udało się sprawdzić procesów: {error}")
+        return Output(checked=False, note=f"Could not check the processes: {error}")
     running = set()
     for raw in names:
         name = raw.lower().removesuffix(".exe")

@@ -1,1 +1,1 @@
-"""Toole (tools/scripts) i hooki wywolywane wokol nich (tools/hooks)."""
+"""Tools (tools/scripts) and the hooks called around them (tools/hooks)."""

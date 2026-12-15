@@ -1,4 +1,4 @@
-"""Przygotowuje zanonimizowane kopie wejscia i wyjscia dla logow."""
+"""Prepares anonymised copies of the input and output for logs."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""Testy solver: najlepsza z dublujacych sie, brak danych nie skresla, zawsze dwa rozne warianty, lista usun/zostaw."""
+"""solver tests: best of the overlapping ones, missing data does not cut, always two different variants, remove/keep list."""
 
 from decimal import Decimal
 
@@ -21,9 +21,9 @@ def test_best_of_overlapping_services_stays(fake_llm):
     assert "Netflix" in balanced.keep and {"HBO Max", "Disney+"} <= set(balanced.cancel)
     assert "YouTube Premium" in balanced.keep
     reason = next(d.reason for d in balanced.decisions if d.name == "HBO Max")
-    assert "Dubluje się z Netflix" in reason
+    assert "Overlaps with Netflix" in reason
     netflix = next(d.reason for d in balanced.decisions if d.name == "Netflix")
-    assert "Najlepsza z usług do: seriale i filmy" in netflix
+    assert "Best of the services for: series and films" in netflix
 
 
 def test_missing_usage_does_not_cancel(fake_llm):
@@ -60,7 +60,7 @@ def test_duplicates_slider_off_keeps_overlapping_in_balanced(fake_llm):
 
 def test_without_model_decision_uses_usage_and_price():
     out = solve()
-    assert any("Bez modelu" in n for n in out["balanced"].notes)
+    assert any("Without the language model" in n for n in out["balanced"].notes)
     assert "Xbox Game Pass" in out["balanced"].keep and "Netflix" in out["balanced"].keep
     assert set(out["balanced"].cancel) != set(out["thrifty"].cancel)
 

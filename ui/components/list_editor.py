@@ -1,8 +1,8 @@
-"""Zestawienie subskrypcji z edycja wszystkich danych.
+"""Subscription summary with editing of all data.
 
-Kolumny od lewej: usluga, plan, kwota, okres rozliczen, ostatnie uzycie (data z kalendarza),
-"Zostaw subskrypcje" (checkbox) i X (usuwanie z potwierdzeniem). Plan wskazujacy okres (z katalogu
-albo wpisany, np. "roczny") ustawia okres rozliczen - uzytkownik moze go potem zmienic.
+Columns from the left: service, plan, amount, billing period, last use (date from a calendar),
+"Keep subscription" (checkbox) and X (removal with confirmation). A plan that implies a period (from the catalog
+or typed, e.g. "yearly") sets the billing period - the user can change it afterwards.
 """
 
 from __future__ import annotations
@@ -22,15 +22,15 @@ from ui.components.texts import pln
 FIELD = "dense outlined hide-bottom-space"
 
 OTHER = "__inny__"
-COLUMNS = (("Usługa", "w-40"), ("Plan", "w-44"), ("Kwota", "w-28"), ("Okres rozliczeń", "w-36"),
-           ("Ostatnie użycie", "w-40"), ("Zostaw subskrypcję", "w-20 text-center"), ("", "w-8"))
+COLUMNS = (("Service", "w-40"), ("Plan", "w-44"), ("Amount", "w-28"), ("Billing period", "w-36"),
+           ("Last used", "w-40"), ("Keep subscription", "w-20 text-center"), ("", "w-8"))
 
 
 def plan_label(plan) -> str:
-    """Nazwa planu z cena w jego walucie i okresie, np. "Roczny (59,90 zł / rok)"."""
+    """Plan name with the price in its currency and period, e.g. "Yearly (59.90 PLN / year)"."""
     if plan.price is None:
         return plan.name
-    period = "rok" if plan.period == "yearly" else "mies."
+    period = "year" if plan.period == "yearly" else "month"
     return f"{plan.name} ({format_amount(plan.price)} {SYMBOLS.get(plan.currency, plan.currency)} / {period})"
 
 
@@ -46,7 +46,7 @@ def _last_used(sub: Subscription) -> str:
 
 
 def set_last_used(sub: Subscription, value: str | None, today: date | None = None) -> bool:
-    """Ustawia date ostatniego uzycia (RRRR-MM-DD lub puste). Zwraca False dla nieprawidlowej daty."""
+    """Sets the last-use date (YYYY-MM-DD or empty). Returns False for an invalid date."""
     today = today or date.today()
     usage = sub.usage or UsageSummary()
     if not value:
@@ -69,23 +69,23 @@ class ListEditor:
         self.closed = False
         with ui.card().classes("w-full") as self.card:
             with ui.row().classes("w-full items-center"):
-                ui.label("Zestawienie subskrypcji").classes("text-base font-semibold")
+                ui.label("Subscription summary").classes("text-base font-semibold")
                 ui.space()
                 self.totals = ui.label("").classes("text-sm font-semibold text-green-400")
-            ui.label("Możesz zmienić każde pole. „Zostaw subskrypcję” wyklucza usługę z rezygnacji. "
-                     "Poprawkę możesz też napisać w polu na dole.").classes("text-xs muted")
+            ui.label("You can change any field. \"Keep subscription\" excludes a service from cancellation. "
+                     "You can also type a correction in the field at the bottom.").classes("text-xs muted")
             self.rows = ui.column().classes("w-full gap-0")
             with ui.row().classes("w-full gap-2 pt-2"):
-                ui.button("Dodaj wiersz", icon="add", on_click=self._add_row).props("flat no-caps color=green")
+                ui.button("Add row", icon="add", on_click=self._add_row).props("flat no-caps color=green")
                 ui.space()
-                ui.button("Dalej", icon="arrow_forward", on_click=self._next).props("unelevated no-caps").classes("grad")
+                ui.button("Next", icon="arrow_forward", on_click=self._next).props("unelevated no-caps").classes("grad")
         self.render()
 
     def render(self) -> None:
         self.rows.clear()
         with self.rows:
             if not self.items:
-                ui.label("Lista jest pusta – dodaj wiersz.").classes("text-sm py-2")
+                ui.label("The list is empty - add a row.").classes("text-sm py-2")
                 return self._update_totals()
             with ui.row().classes("w-full items-center gap-2 no-wrap text-[11px] muted px-1"):
                 for text, width in COLUMNS:
@@ -96,17 +96,17 @@ class ListEditor:
 
     def _row(self, sub: Subscription) -> None:
         with ui.row().classes("w-full items-center gap-2 no-wrap py-2 px-1").style("border-top:1px solid #3a3f45"):
-            name_input = ui.input(value=sub.name, placeholder="nazwa usługi").props(FIELD).classes("w-40")
+            name_input = ui.input(value=sub.name, placeholder="service name").props(FIELD).classes("w-40")
 
             plans = _plans(sub)
             plan_select = None
             if plans:
-                options = {p.name: plan_label(p) for p in plans} | {OTHER: "inny / nie wiem"}
+                options = {p.name: plan_label(p) for p in plans} | {OTHER: "other / don't know"}
                 plan_select = ui.select(options, value=sub.plan if sub.plan in options else None,
-                                        label=None if sub.plan else "wybierz plan").props(FIELD).classes("w-44")
+                                        label=None if sub.plan else "choose a plan").props(FIELD).classes("w-44")
             plan_text = None
             if not plans:
-                plan_text = ui.input(value=sub.plan or "", placeholder="plan (opcjonalnie)").props(FIELD).classes("w-44")
+                plan_text = ui.input(value=sub.plan or "", placeholder="plan (optional)").props(FIELD).classes("w-44")
 
             def on_price(amount, s=sub):
                 s.price = money(amount) if amount is not None and amount > 0 else None
@@ -116,7 +116,7 @@ class ListEditor:
             period = ui.select(PERIODS, value=sub.period).props(FIELD).classes("w-36")
 
             with ui.input(value=_last_used(sub), placeholder="rrrr-mm-dd",
-                          validation={"Nieprawidłowa data": lambda v, s=sub: set_last_used(s.model_copy(), v)}) \
+                          validation={"Invalid date": lambda v, s=sub: set_last_used(s.model_copy(), v)}) \
                     .props(f"{FIELD} clearable").classes("w-40") as last_used:
                 with ui.menu().props("no-parent-event") as menu:
                     today = date.today().strftime("%Y/%m/%d")
@@ -130,9 +130,9 @@ class ListEditor:
 
             with ui.element("div").classes("w-20 flex justify-center"):
                 ui.checkbox(value=sub.keep, on_change=lambda e, s=sub: setattr(s, "keep", e.value)) \
-                    .props("color=green").tooltip("Zostaw subskrypcję")
+                    .props("color=green").tooltip("Keep subscription")
             ui.button(icon="close", on_click=lambda s=sub: self._confirm_delete(s)) \
-                .props("flat round dense color=red-4").classes("w-8").tooltip("Usuń z listy")
+                .props("flat round dense color=red-4").classes("w-8").tooltip("Remove from the list")
 
             def on_period(e, s=sub):
                 s.period = e.value
@@ -172,9 +172,9 @@ class ListEditor:
                       Decimal(0))
         missing = sum(1 for s in self.items if s.price is None)
         foreign = sorted({s.currency for s in self.items if s.price is not None and s.currency != "PLN"})
-        text = f"Razem: {pln(monthly)} / mies. · {pln(money(monthly * 12))} / rok"
-        text += f" · bez kwoty: {missing}" if missing else ""
-        self.totals.text = text + (f" · poza sumą (inna waluta: {', '.join(foreign)})" if foreign else "")
+        text = f"Total: {pln(monthly)} / month · {pln(money(monthly * 12))} / year"
+        text += f" · no amount: {missing}" if missing else ""
+        self.totals.text = text + (f" · outside the total (other currency: {', '.join(foreign)})" if foreign else "")
 
     def _add_row(self) -> None:
         self.items.append(Subscription(name="", source="user"))
@@ -182,10 +182,10 @@ class ListEditor:
 
     async def _confirm_delete(self, sub: Subscription) -> None:
         with self.card, ui.dialog() as dialog, ui.card():
-            ui.label(f"Czy na pewno usunąć „{sub.name or 'tę pozycję'}” z listy?")
+            ui.label(f"Remove \"{sub.name or 'this item'}\" from the list?")
             with ui.row().classes("w-full justify-end"):
-                ui.button("Anuluj", on_click=lambda: dialog.submit(False)).props("flat no-caps color=grey-5")
-                ui.button("Usuń", on_click=lambda: dialog.submit(True)).props("no-caps color=red-5")
+                ui.button("Cancel", on_click=lambda: dialog.submit(False)).props("flat no-caps color=grey-5")
+                ui.button("Remove", on_click=lambda: dialog.submit(True)).props("no-caps color=red-5")
         confirmed = await dialog
         dialog.delete()
         if confirmed and sub in self.items:
@@ -195,11 +195,11 @@ class ListEditor:
     def _next(self) -> None:
         self.items = [s for s in self.items if s.name.strip() or s.price is not None]
         if not self.items:
-            ui.notify("Lista jest pusta – dodaj przynajmniej jedną subskrypcję.", type="warning")
+            ui.notify("The list is empty - add at least one subscription.", type="warning")
             return self.render()
-        incomplete = [s.name or "(bez nazwy)" for s in self.items if not s.complete]
+        incomplete = [s.name or "(no name)" for s in self.items if not s.complete]
         if incomplete:
-            ui.notify("Uzupełnij nazwę i kwotę dla: " + ", ".join(incomplete), type="warning", multi_line=True)
+            ui.notify("Fill in the name and amount for: " + ", ".join(incomplete), type="warning", multi_line=True)
             return
         self.close()
         self.done(self.items)

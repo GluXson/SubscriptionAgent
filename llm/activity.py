@@ -1,7 +1,7 @@
-"""Co model robi w tej chwili - dla wskaznika "Model mysli… 12 s" w oknie czatu.
+"""What the model is doing right now - for the "Model is thinking… 12 s" indicator in the chat window.
 
-LLMTask.run otacza kazde wywolanie modelu `ACTIVITY.track(nazwa_zadania)`. UI co chwile pyta
-`ACTIVITY.current()` i pokazuje, nad czym model pracuje i od ilu sekund.
+LLMTask.run wraps every model call in `ACTIVITY.track(task_name)`. The UI keeps asking
+`ACTIVITY.current()` and shows what the model is working on and for how many seconds.
 """
 
 from __future__ import annotations
@@ -12,17 +12,17 @@ import time
 from contextlib import contextmanager
 
 LABELS = {
-    "classify_domains": "Rozpoznaję serwisy z historii",
-    "extract_image": "Czytam obraz",
-    "extract_invoice": "Czytam fakturę",
-    "extract_terms": "Czytam regulamin",
-    "parse_preferences": "Analizuję Twój cel",
-    "parse_corrections": "Analizuję poprawkę",
-    "group_services": "Sprawdzam, które usługi się dublują",
-    "suggest_goals": "Przygotowuję propozycje",
-    "summarize_preferences": "Podsumowuję ustawienia",
-    "explain_result": "Piszę uzasadnienie",
-    "verify_explanation": "Sprawdzam uzasadnienie",
+    "classify_domains": "Recognising services from history",
+    "extract_image": "Reading an image",
+    "extract_invoice": "Reading an invoice",
+    "extract_terms": "Reading terms of service",
+    "parse_preferences": "Analysing your goal",
+    "parse_corrections": "Analysing the correction",
+    "group_services": "Checking which services overlap",
+    "suggest_goals": "Preparing suggestions",
+    "summarize_preferences": "Summarising the settings",
+    "explain_result": "Writing the explanation",
+    "verify_explanation": "Checking the explanation",
 }
 
 
@@ -44,12 +44,12 @@ class Activity:
                 self._active.pop(key, None)
 
     def current(self) -> tuple[str, float] | None:
-        """(etykieta, sekundy) najdluzej trwajacego wywolania albo None."""
+        """(label, seconds) of the longest-running call or None."""
         with self._lock:
             if not self._active:
                 return None
             task, started = min(self._active.values(), key=lambda item: item[1])
-        return LABELS.get(task, "Model pracuje"), time.monotonic() - started
+        return LABELS.get(task, "The model is working"), time.monotonic() - started
 
 
 ACTIVITY = Activity()

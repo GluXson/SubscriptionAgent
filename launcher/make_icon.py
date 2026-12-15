@@ -1,9 +1,9 @@
-"""Generuje ikone aplikacji: strzalka "odnawiania" (subskrypcja) wokol monety, gradient zielony -> zolty
-na ciemnym tle. Proste, grube ksztalty - czytelne takze w 16 px na pasku zadan.
+"""Generates the application icon: a "renewal" arrow (subscription) around a coin, green -> yellow gradient
+on a dark background. Simple, thick shapes - readable even at 16 px on the taskbar.
 
-    python launcher/make_icon.py   ->  launcher/icon.ico (exe), ui/static/favicon.ico (okno, pasek zadan),
-                                       ui/static/icon.png i favicon.png (strona)
-Rysowane w 4x wiekszej skali i zmniejszane - gladkie krawedzie bez artefaktow.
+    python launcher/make_icon.py   ->  launcher/icon.ico (exe), ui/static/favicon.ico (window, taskbar),
+                                       ui/static/icon.png and favicon.png (page)
+Drawn at 4x scale and downsized - smooth edges without artefacts.
 """
 
 from __future__ import annotations
@@ -36,7 +36,7 @@ def diagonal_gradient(size: int, colors: list[tuple[int, int, int]]) -> Image.Im
 
 
 def ring_mask(size: int, simple: bool = False) -> Image.Image:
-    """Lukowa strzalka ok. 290 stopni z grotem - symbol odnawiajacej sie subskrypcji."""
+    """An arc arrow of approx. 290 degrees with a head - the symbol of a renewing subscription."""
     mask = Image.new("L", (size, size), 0)
     d = ImageDraw.Draw(mask)
     center, radius, width = size / 2, size * (0.34 if simple else 0.33), size * (0.12 if simple else 0.085)
@@ -62,8 +62,8 @@ def ring_mask(size: int, simple: bool = False) -> Image.Image:
 
 
 def coin(size: int, simple: bool = False) -> tuple[Image.Image, Image.Image]:
-    """Moneta w srodku: wypelnienie + ciemny wewnetrzny pierscien i pionowa kreska (jak na monecie).
-    W wersji uproszczonej (male rozmiary) - wieksza moneta i sama kreska."""
+    """A coin in the middle: fill + a dark inner ring and a vertical bar (like on a coin).
+    In the simplified version (small sizes) - a bigger coin and only the bar."""
     mask = Image.new("L", (size, size), 0)
     detail = Image.new("L", (size, size), 0)
     center, radius = size / 2, size * (0.17 if simple else 0.155)
@@ -108,7 +108,7 @@ def main() -> None:
               for size in (256, 128, 64, 48, 40, 32, 24, 20, 16)]
     for target in (ROOT / "launcher" / "icon.ico", static / "favicon.ico"):
         frames[0].save(target, sizes=[f.size for f in frames], append_images=frames[1:])
-    print("Zapisano: launcher/icon.ico, ui/static/favicon.ico, ui/static/icon.png, ui/static/favicon.png")
+    print("Saved: launcher/icon.ico, ui/static/favicon.ico, ui/static/icon.png, ui/static/favicon.png")
 
 
 if __name__ == "__main__":

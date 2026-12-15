@@ -1,11 +1,11 @@
-"""Dobor modelu do sprzetu, gdy w ustawieniach jest model = "auto" (domyslnie).
+"""Matching the model to the hardware when the settings have model = "auto" (default).
 
-Qwen 3.5 (2B / 4B / 9B) jest multimodalny - ten sam model czyta tekst i obrazy, wiec pobiera sie
-jeden model zamiast dwoch. Rozmiar zalezy od pamieci karty graficznej, a bez niej - od RAM:
-- 9B: karta z co najmniej 8 GB (na samym procesorze bylby za wolny),
-- 4B: karta z co najmniej 4 GB albo co najmniej 12 GB RAM,
-- 2B: reszta.
-vision_model = "auto" oznacza ten sam model co glowny (gdy jest multimodalny).
+Qwen 3.5 (2B / 4B / 9B) is multimodal - the same model reads text and images, so one model
+is downloaded instead of two. The size depends on the graphics card memory and, without one, on RAM:
+- 9B: a card with at least 8 GB (on the CPU alone it would be too slow),
+- 4B: a card with at least 4 GB or at least 12 GB of RAM,
+- 2B: the rest.
+vision_model = "auto" means the same model as the main one (when it is multimodal).
 """
 
 from __future__ import annotations
@@ -39,7 +39,7 @@ def _nvidia_vram() -> float:
 
 
 def _windows_vram() -> float:
-    """Pamiec karty z rejestru (qwMemorySize) - dziala tez dla AMD i Intel Arc; WMI ucina do 4 GB."""
+    """Card memory from the registry (qwMemorySize) - also works for AMD and Intel Arc; WMI caps it at 4 GB."""
     script = ("Get-ItemProperty 'HKLM:\\SYSTEM\\ControlSet001\\Control\\Class\\"
               "{4d36e968-e325-11ce-bfc1-08002be10318}\\0*' -ErrorAction SilentlyContinue | "
               "ForEach-Object { $_.'HardwareInformation.qwMemorySize' }")
@@ -80,7 +80,7 @@ def is_multimodal(model: str) -> bool:
 
 
 def resolve(settings: LLMSettings, hardware: Hardware | None = None) -> LLMSettings:
-    """Ustawienia z konkretnymi nazwami modeli (zamiast "auto")."""
+    """Settings with concrete model names (instead of "auto")."""
     model = settings.model
     if model == "auto":
         model = pick(hardware or detect())

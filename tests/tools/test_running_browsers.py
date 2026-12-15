@@ -1,4 +1,4 @@
-"""Testy running_browsers: rozpoznawanie procesow przegladarek."""
+"""running_browsers tests: recognising browser processes."""
 
 from core.registry import tools
 

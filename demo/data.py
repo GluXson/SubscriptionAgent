@@ -1,12 +1,12 @@
-"""Dane przykladowe (mock) dla wersji demo. Nic nie jest czytane z komputera uzytkownika.
+"""Sample data (mock) for the demo version. Nothing is read from the user's computer.
 
-- Historia przegladarki: wizyty generowane wzgledem dzisiejszej daty (stale ziarno - zawsze ten sam wynik).
-  Sa w niej tylko domeny z katalogu (oraz pojedyncze, rzadkie wizyty), wiec wykrywanie nie zalezy od modelu.
-- Wyciag z banku: demo/wyciagi_subskrypcje_skan.pdf (skan bez warstwy tekstowej, 3 strony: wrzesien -
-  listopad 2026) i gotowy wynik jego odczytu - to, co zwrocilby model wizyjny.
-- Reczne dodawanie: wiersze wpisane z gory w oknie dialogowym (subskrypcje roczne, ktorych nie ma na wyciagu).
+- Browser history: visits generated relative to today's date (fixed seed - always the same result).
+  It contains only catalog domains (plus single, rare visits), so detection does not depend on the model.
+- Bank statement: demo/statement_scan.pdf (a scan without a text layer, 3 pages: September -
+  November 2026) and a ready-made result of reading it - what the vision model would return.
+- Manual adding: rows prefilled in the dialog (yearly subscriptions that are not on the statement).
 
-Dalsze etapy (zestawienie, cel, suwaki, analiza) dzialaja na prawdziwych toolach.
+Later stages (summary, goal, sliders, analysis) run on the real tools.
 """
 
 from __future__ import annotations
@@ -21,19 +21,19 @@ from core.catalog import load_catalog
 from core.models import Subscription, Visit
 from core.paths import paths
 
-BROWSER = "Przeglądarka demo (mock)"
-STATEMENT = Path(__file__).with_name("wyciagi_subskrypcje_skan.pdf")
+BROWSER = "Demo browser (mock)"
+STATEMENT = Path(__file__).with_name("statement_scan.pdf")
 STATEMENT_PAGES = 3
 SEED = 2026
 
 
 @dataclass(frozen=True)
 class Habit:
-    """Jak czesto uzytkownik demo odwiedza serwis.
+    """How often the demo user visits a service.
 
-    recent / earlier: szansa na aktywny dzien w ostatnich 90 dniach / w dniach 91-180 (z tego wychodzi trend),
-    last_used: ile dni temu byla ostatnia wizyta, extra: (host, sciezka) odwiedzone raz, np. strona abonamentu.
-    W sciezkach {n} zamienia sie na losowy numer.
+    recent / earlier: chance of an active day in the last 90 days / in days 91-180 (this gives the trend),
+    last_used: how many days ago the last visit was, extra: (host, path) visited once, e.g. the plan page.
+    In paths {n} is replaced with a random number.
     """
 
     hosts: tuple[str, ...]
@@ -45,7 +45,7 @@ class Habit:
 
 
 HABITS: dict[str, Habit] = {
-    # wymagaja subskrypcji -> od razu w zestawieniu
+    # always require a subscription -> straight into the summary
     "Netflix": Habit(("www.netflix.com",), ("/browse", "/watch/81{n}", "/title/80{n}", "/search"),
                      recent=0.6, earlier=0.6, last_used=1, extra=(("www.netflix.com", "/YourAccount"),)),
     "HBO Max": Habit(("play.hbomax.com",), ("/", "/video/watch/{n}", "/show/{n}"),
@@ -54,23 +54,23 @@ HABITS: dict[str, Habit] = {
                      recent=0.04, earlier=0.35, last_used=41),
     "Tidal": Habit(("listen.tidal.com",), ("/", "/album/{n}", "/my-collection/tracks"),
                    recent=0.02, earlier=0.08, last_used=63),
-    # dzialaja tez za darmo -> checklista "czy za nie placisz?"
+    # also work for free -> "do you pay for them?" checklist
     "Spotify": Habit(("open.spotify.com",), ("/", "/playlist/37i9{n}", "/album/{n}", "/search"),
                      recent=0.85, earlier=0.85, last_used=0,
-                     extra=(("www.spotify.com", "/pl/account/subscription/"),)),
+                     extra=(("www.spotify.com", "/account/subscription/"),)),
     "YouTube": Habit(("www.youtube.com",), ("/", "/watch", "/results", "/shorts/{n}"),
                      recent=0.8, earlier=0.8, last_used=0, extra=(("www.youtube.com", "/paid_memberships"),)),
-    "Apple Music": Habit(("music.apple.com",), ("/pl/browse", "/pl/album/{n}", "/pl/library/recently-added"),
+    "Apple Music": Habit(("music.apple.com",), ("/browse", "/album/{n}", "/library/recently-added"),
                          recent=0.06, earlier=0.12, last_used=26),
-    "Allegro": Habit(("allegro.pl",), ("/", "/oferta/{n}", "/listing", "/moje-allegro/zakupy/kupione"),
+    "Allegro": Habit(("allegro.pl",), ("/", "/offer/{n}", "/listing", "/my-allegro/purchases"),
                      recent=0.18, earlier=0.15, last_used=3),
 }
 
-# Pojedyncze wizyty (1-2) - wykrywanie pomija je jako rzadkie.
+# Single visits (1-2) - detection skips them as rare.
 RARE = (
-    ("pl.wikipedia.org", "/wiki/Subskrypcja"), ("pl.wikipedia.org", "/wiki/Abonament"),
-    ("www.google.com", "/search"), ("www.pkp.pl", "/"), ("www.gov.pl", "/web/gov/zaloz-profil-zaufany"),
-    ("www.filmweb.pl", "/serial/{n}"), ("www.ceneo.pl", "/{n}"),
+    ("en.wikipedia.org", "/wiki/Subscription_business_model"), ("en.wikipedia.org", "/wiki/Streaming_media"),
+    ("www.google.com", "/search"), ("www.pkp.pl", "/"), ("www.gov.pl", "/web/gov/trusted-profile"),
+    ("www.imdb.com", "/title/tt{n}"), ("www.ceneo.pl", "/{n}"),
 )
 
 
@@ -79,12 +79,12 @@ def _path(template: str, rng: random.Random) -> str:
 
 
 def _moment(now: datetime, days_ago: int, rng: random.Random) -> datetime:
-    """Chwila sprzed `days_ago` dni (do 15 h wczesniej) - liczba dni od ostatniego uzycia wychodzi dokladnie."""
+    """A moment `days_ago` days back (up to 15 h earlier) - the number of days since last use comes out exact."""
     return now - timedelta(days=days_ago, minutes=rng.randint(1, 900))
 
 
 def history_visits(now: datetime | None = None) -> list[Visit]:
-    """Wizyty z ostatnich 180 dni, liczone od `now` (domyslnie: teraz). Ta sama data -> te same wizyty."""
+    """Visits from the last 180 days, counted from `now` (default: now). Same date -> same visits."""
     now = (now or datetime.now(timezone.utc)).replace(second=0, microsecond=0)
     rng = random.Random(SEED)
     visits: list[Visit] = []
@@ -123,46 +123,46 @@ def _from_statement(price: str, payments: str, service_id: str | None = None, pl
         service_id=service_id,
         source="invoice",
         confidence=0.8,
-        notes=[f"Odczytane z pliku {STATEMENT.name} – płatności: {payments}."],
+        notes=[f"Read from file {STATEMENT.name} - payments: {payments}."],
     )
 
 
 def statement_subscriptions() -> tuple[list[Subscription], list[str]]:
-    """Wynik odczytu wyciagu (zamiast modelu wizyjnego) - zgodny z zawartoscia PDF. Zwraca (pozycje, uwagi)."""
+    """Result of reading the statement (instead of the vision model) - consistent with the PDF content. Returns (items, notes)."""
     found = [
         _from_statement("67.00", "03.09, 03.10, 03.11.2026", "netflix", plan="Premium"),
         _from_statement("37.99", "07.09, 07.10, 07.11.2026", "spotify"),
-        _from_statement("23.99", "25.10, 25.11.2026", name="Spotify (drugie konto)"),
+        _from_statement("23.99", "25.10, 25.11.2026", name="Spotify (second account)"),
         _from_statement("37.99", "09.09, 09.10, 09.11.2026", "disney_plus", plan="Standard"),
-        _from_statement("44.99", "12.09 (zwrot 13.09), 12.10, 12.11.2026", "hbo_max"),
+        _from_statement("44.99", "12.09 (refunded 13.09), 12.10, 12.11.2026", "hbo_max"),
         _from_statement("29.99", "14.09, 14.10, 14.11.2026", "tidal", plan="Individual"),
         _from_statement("21.99", "18.09, 18.10, 18.11.2026", "apple", plan="Apple Music"),
-        _from_statement("29.99", "22.09, 22.10, 22.11.2026 (dwa razy)", "youtube_premium", plan="Indywidualny"),
+        _from_statement("29.99", "22.09, 22.10, 22.11.2026 (twice)", "youtube_premium", plan="Individual"),
     ]
     warnings = [
-        "HBO Max: w listopadzie 44,99 zł zamiast 39,99 zł – cena wzrosła. Wrześniowa płatność została zwrócona "
-        "13.09 (korekta).",
-        "YouTube Premium: 22.11.2026 dwa obciążenia po 29,99 zł – sprawdź, czy to nie podwójna płatność.",
-        "Spotify: dwa różne numery płatności (P2A9F4C1D7 – 37,99 zł; od 25.10 także P3K7B2E8A0 – 23,99 zł) – "
-        "wygląda na drugie konto.",
-        "Pominięto stałe opłaty, które nie są subskrypcjami usług: czynsz, prąd (PGE) i abonament telefoniczny "
-        "(Orange). Jeśli chcesz, dodaj je ręcznie.",
+        "HBO Max: 44.99 PLN in November instead of 39.99 PLN - the price went up. The September payment was refunded "
+        "13.09 (correction).",
+        "YouTube Premium: two charges of 29.99 PLN on 2026-11-22 - check that it is not a double payment.",
+        "Spotify: two different payment references (P2A9F4C1D7 - 37.99 PLN; since 25.10 also P3K7B2E8A0 - 23.99 PLN) - "
+        "looks like a second account.",
+        "Fixed charges that are not service subscriptions were skipped: rent, electricity (PGE) and the phone plan "
+        "(Orange). Add them manually if you want.",
     ]
     return found, warnings
 
 
 def manual_rows() -> list[Subscription]:
-    """Wiersze wpisane z gory w oknie "Dodaj subskrypcje recznie": oplaty roczne - nie ma ich na wyciagu
-    z ostatnich 3 miesiecy."""
+    """Rows prefilled in the "Add subscriptions manually" dialog: yearly charges - they are not on the statement
+    from the last 3 months."""
     return [
-        Subscription(name="Microsoft 365", plan="Personal – roczny", price=Decimal("429.99"), period="yearly"),
-        Subscription(name="Duolingo Super", plan="Super roczny", price=Decimal("349.00"), period="yearly"),
-        Subscription(name="NordVPN", plan="Basic roczny", price=Decimal("199.00"), period="yearly"),
+        Subscription(name="Microsoft 365", plan="Personal - yearly", price=Decimal("429.99"), period="yearly"),
+        Subscription(name="Duolingo Super", plan="Super yearly", price=Decimal("349.00"), period="yearly"),
+        Subscription(name="NordVPN", plan="Basic yearly", price=Decimal("199.00"), period="yearly"),
     ]
 
 
 def statement_pages(width: int = 1100) -> list[Path]:
-    """Strony wyciagu jako JPG w cache/demo (podglad w karcie wgrywania). Pusta lista, gdy render sie nie uda."""
+    """Statement pages as JPG in cache/demo (preview in the upload card). Empty list when rendering fails."""
     try:
         import pypdfium2 as pdfium
 
@@ -171,7 +171,7 @@ def statement_pages(width: int = 1100) -> list[Path]:
         try:
             pages = []
             for index in range(len(document)):
-                target = folder / f"wyciag_strona_{index + 1}_{width}.jpg"
+                target = folder / f"statement_page_{index + 1}_{width}.jpg"
                 if not target.is_file():
                     page = document[index]
                     image = page.render(scale=width / page.get_width()).to_pil().convert("RGB")

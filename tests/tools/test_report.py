@@ -1,4 +1,4 @@
-"""Testy report: sumy miesieczne i roczne, inne waluty, brakujace kwoty."""
+"""report tests: monthly and yearly totals, other currencies, missing amounts."""
 
 from decimal import Decimal
 
@@ -8,9 +8,9 @@ from core.registry import tools
 
 
 def test_totals_monthly_and_yearly():
-    subs = [sub("Netflix", 49, 3), sub("Microsoft 365", 429.99, 10, period="yearly"), sub("Bez historii", 10)]
+    subs = [sub("Netflix", 49, 3), sub("Microsoft 365", 429.99, 10, period="yearly"), sub("No history", 10)]
     out = tools.call("report", subscriptions=subs)
-    assert [r.name for r in out.rows] == ["Netflix", "Microsoft 365", "Bez historii"]
+    assert [r.name for r in out.rows] == ["Netflix", "Microsoft 365", "No history"]
     m365 = out.rows[1]
     assert m365.monthly_price == Decimal("35.83") and m365.yearly_price == Decimal("429.99")
     assert out.total_monthly == Decimal("94.83")

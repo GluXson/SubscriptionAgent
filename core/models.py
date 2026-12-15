@@ -1,4 +1,4 @@
-"""Wspolne schematy danych. Toole wymieniaja sie wylacznie tymi obiektami."""
+"""Shared data schemas. Tools exchange only these objects."""
 
 from __future__ import annotations
 
@@ -66,8 +66,8 @@ class UsageSummary(BaseModel):
 
 
 class Plan(BaseModel):
-    """Plan z katalogu. price=None: cena nieznana (uzytkownik ja wpisuje). contract: umowa tego planu
-    (np. "roczny, platny co miesiac" = okres monthly + umowa annual_with_penalty)."""
+    """A plan from the catalog. price=None: unknown price (the user enters it). contract: the contract of this plan
+    (e.g. "yearly, paid monthly" = period monthly + contract annual_with_penalty)."""
 
     name: str
     price: Decimal | None = None
@@ -111,7 +111,7 @@ class Subscription(BaseModel):
 
 
 class Candidate(BaseModel):
-    """Domena, przy ktorej nie wiadomo, czy uzytkownik placi - trafia do checklisty."""
+    """A domain where it is unknown whether the user pays - it goes to the checklist."""
 
     key: str
     name: str
@@ -132,7 +132,7 @@ class Detection(BaseModel):
 
 
 class Weights(BaseModel):
-    """Skladowe "wyniku zachowania" uslugi: wartosc do ceny (glowna), uzywanie (drugorzedne), cena."""
+    """Components of a service's "keep score": value for money (main), usage (secondary), price."""
 
     value: float = 0.55
     usage: float = 0.3
@@ -140,11 +140,11 @@ class Weights(BaseModel):
 
 
 class Preferences(BaseModel):
-    """Jak decydowac. Bez kwoty celu: decyzja opiera sie na wartosci do ceny, uzywaniu i dublowaniu.
+    """How to decide. No target amount: the decision is based on value for money, usage and overlaps.
 
-    cut_threshold: usluga z wynikiem zachowania ponizej progu trafia do rezygnacji (wariant zrownowazony);
-    dedupe (-1..1): jak stanowczo usuwac uslugi, ktore sie dubluja (zostaje najlepsza z grupy);
-    answers: odpowiedzi z suwakow (klucze wskaznikow z preference_questions).
+    cut_threshold: a service with a keep score below the threshold is cancelled (balanced variant);
+    dedupe (-1..1): how firmly to remove overlapping services (the best one of the group stays);
+    answers: slider answers (indicator keys from preference_questions).
     """
 
     keep: list[str] = Field(default_factory=list)
@@ -176,7 +176,7 @@ class Terms(BaseModel):
 
 
 class ScoredSubscription(BaseModel):
-    """keep_score 0..1: im wyzszy, tym bardziej warto zostawic. value: ocena modelu 1-5 (wartosc do ceny)."""
+    """keep_score 0..1: the higher, the more it is worth keeping. value: model rating 1-5 (value for money)."""
 
     subscription: Subscription
     keep_score: float
@@ -198,7 +198,7 @@ class Decision(BaseModel):
 
 
 class OverlapGroup(BaseModel):
-    """Uslugi, ktore sie dubluja (ta sama potrzeba, np. "seriale i filmy") - ocena modelu."""
+    """Services that overlap (the same need, e.g. "series and films") - model judgement."""
 
     need: str
     kept: list[str]

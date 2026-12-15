@@ -1,4 +1,4 @@
-"""Zadanie LLM: warunki z fragmentow regulaminu (wypowiedzenie, kary, zwroty...), kazda wartosc z cytatem."""
+"""LLM task: conditions from terms-of-service fragments (notice, penalties, refunds...), each value with a quote."""
 
 from __future__ import annotations
 
@@ -34,7 +34,7 @@ class TermsOutput(BaseModel):
 
 
 class ExtractTerms(LLMTask[TermsInput, TermsOutput]):
-    """Model proponuje wartosci z cytatami; tool odrzuca cytaty, ktorych nie ma w tekscie."""
+    """The model proposes values with quotes; the tool rejects quotes that are not in the text."""
 
     name = "extract_terms"
     prompt = "extract_terms"
@@ -46,5 +46,5 @@ class ExtractTerms(LLMTask[TermsInput, TermsOutput]):
         for field in FIELDS:
             answer: FieldAnswer = getattr(out, field)
             if answer.found and (not answer.value.strip() or not answer.quote.strip()):
-                problems.append(f"{field}: przy found=true podaj value i quote.")
+                problems.append(f"{field}: with found=true give value and quote.")
         return problems

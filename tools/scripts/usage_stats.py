@@ -1,4 +1,4 @@
-"""Agregacja wizyt per domena: miesiace, dni aktywnosci, trend, ostatnie uzycie, strony platnosci."""
+"""Aggregating visits per domain: months, active days, trend, last use, payment pages."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from core.models import DomainUsage, Visit
 from core.settings import get_settings
 
 NAME = "usage_stats"
-LABEL = "Liczenie statystyk użycia"
+LABEL = "Computing usage statistics"
 CRITICAL = True
 
 

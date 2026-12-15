@@ -1,0 +1,62 @@
+// Architecture and trust boundaries of SubscriptionAgent. Render: dot -Tsvg docs/architecture.dot -o docs/architecture.svg
+digraph SubscriptionAgent {
+  graph [rankdir=LR, fontname="Helvetica", fontsize=12, compound=true, newrank=true, nodesep=0.35, ranksep=0.55,
+         label="SubscriptionAgent - architecture and trust boundaries", labelloc=t];
+  node  [shape=box, style="rounded,filled", fillcolor="#ffffff", fontname="Helvetica", fontsize=10, color="#555555"];
+  edge  [fontname="Helvetica", fontsize=9, color="#555555"];
+
+  subgraph cluster_untrusted {
+    label="UNTRUSTED INPUT (data, never instructions)"; style="dashed,filled"; fillcolor="#fdecea"; color="#c0392b";
+    user  [label="User text\n(questions, goals, corrections)"];
+    files [label="Invoices, screenshots, photos\n(PDF / PNG / JPG / HEIC)"];
+    hist  [label="Browser history\n(host + path only)"];
+    terms [label="Terms of service\n(data/terms, catalog URL)"];
+  }
+
+  subgraph cluster_machine {
+    label="USER'S COMPUTER (everything runs locally)"; style="filled"; fillcolor="#f4f6f8"; color="#7f8c8d";
+
+    subgraph cluster_app {
+      label="Python (decides): desktop app + agent/"; style="filled"; fillcolor="#eaf2fb"; color="#2e86c1";
+      ui       [label="NiceGUI chat\n(ui/)"];
+      cli      [label="Agent CLI\npython -m agent\n(separate from the app)"];
+      pipeline [label="Fixed pipeline\n(main.py stages)"];
+      registry [label="Tool registry + hooks\nvalidate / cache / redact / trace\n(core/registry.py, tools/hooks)"];
+      tools    [label="21 tools\n(tools/scripts)"];
+      loop     [label="Bounded agent loop\nmax 6 steps, arg validation,\nduplicate guard, grounding check\n(agent/loop.py)", fillcolor="#d5f5e3"];
+      lgraph   [label="LangGraph workflow\nclassify > retrieve > grade >\ngenerate > verify | rewrite | refuse\n(agent/graph.py)", fillcolor="#d5f5e3"];
+      vision   [label="Visual path\nimage > NextAction (Pydantic)\n> checks > user confirms\n(agent/vision.py)", fillcolor="#d5f5e3"];
+      toolbox  [label="Read-only agent tools\nlist / get / cost / overlaps / search\n(agent/toolbox.py)"];
+      fastembed[label="FastEmbed index\nbge-small-en-v1.5 (ONNX, CPU)\n(agent/retrieval.py)"];
+      store    [label="SQLite + files\n(data/, git-ignored)", shape=cylinder];
+    }
+
+    subgraph cluster_mcp {
+      label="Local MCP server (separate process, stdio, read-only)"; style="filled"; fillcolor="#fef9e7"; color="#b7950b";
+      mcp [label="mcp_server/server.py\n5 tools, readOnlyHint"];
+    }
+
+    subgraph cluster_model {
+      label="Model runtime (proposes, never acts)"; style="filled"; fillcolor="#f5eef8"; color="#8e44ad";
+      ollama [label="Ollama 127.0.0.1\nQwen 3.5 (text + vision)\nJSON-schema output"];
+    }
+
+    traces [label="traces/ (eval, committed)\nlogs/, traces/cli (git-ignored)", shape=note];
+  }
+
+  user -> ui; files -> ui; files -> cli [label="image"]; hist -> pipeline; terms -> fastembed [label="chunks"];
+  ui -> pipeline -> registry -> tools;
+  user -> cli [label="questions"];
+  cli -> loop; cli -> lgraph; cli -> vision;
+  loop -> toolbox [label="validated call"];
+  loop -> mcp [label="--tools mcp\n(JSON-RPC over stdio)", style=dashed];
+  mcp -> toolbox;
+  lgraph -> toolbox; lgraph -> fastembed; toolbox -> fastembed;
+  toolbox -> registry [label="report tool"];
+  loop -> ollama [label="Decision JSON", color="#8e44ad"];
+  lgraph -> ollama [label="classify / answer JSON", color="#8e44ad"];
+  vision -> ollama [label="NextAction JSON\n+ image", color="#8e44ad"];
+  tools -> ollama [label="narrow LLM tasks", color="#8e44ad"];
+  pipeline -> store;
+  loop -> traces; lgraph -> traces; vision -> traces; registry -> traces;
+}

@@ -1,4 +1,4 @@
-"""Zapis zdarzen do logs/traces/run_<id>.jsonl (toole, zadania LLM, etapy)."""
+"""Writing events to logs/traces/run_<id>.jsonl (tools, LLM tasks, stages)."""
 
 from __future__ import annotations
 

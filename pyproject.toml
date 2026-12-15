@@ -1,7 +1,7 @@
 [project]
 name = "subscription-agent"
 version = "0.1.0"
-description = "Lokalny asystent, ktory wykrywa subskrypcje i proponuje oszczednosci."
+description = "A local assistant that detects subscriptions and suggests savings."
 readme = "README.md"
 requires-python = ">=3.11,<3.14"
 dependencies = [
@@ -17,6 +17,12 @@ dependencies = [
     "pytest>=8",
     "psutil>=5.9",
     "zstandard>=0.23; sys_platform == 'linux'",
+    "langgraph>=1.0,<2",
+    "fastembed>=0.7",
+    "mcp>=2.3,<3",
+    # course template starter code (src/agent_project)
+    "openai>=1.100,<3",
+    "python-dotenv>=1.1,<2",
 ]
 
 [tool.uv]
@@ -24,5 +30,5 @@ package = false
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["."]
-addopts = "-p no:cacheprovider -p no:tmpdir -p no:legacypath"
+pythonpath = [".", "src"]
+addopts = "-p no:cacheprovider -p no:legacypath"

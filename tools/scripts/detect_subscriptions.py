@@ -1,13 +1,13 @@
-"""Wykrywanie subskrypcji w statystykach uzycia.
+"""Detecting subscriptions in usage statistics.
 
-Kolejnosc (od najpewniejszego):
-1. Katalog: strona wymaga subskrypcji (np. Netflix)            -> od razu do zestawienia,
-2. Katalog: strona dziala tez za darmo (YouTube, Allegro Smart!) -> pytanie do uzytkownika,
-3. Czesto odwiedzane spoza katalogu -> model ocenia: platna usluga (pytanie), sklep z platnym
-   programem (pytanie o PROGRAM, np. "Allegro Smart!"), zwykla strona (pomijana), nie wiem
-   (pytanie tylko przy sladach abonamentu w adresach: abonament, premium, membership...),
-4. Reszta -> pomijana. Bez modelu - jak "nie wiem".
-Same strony konta, koszyka czy platnosci w sklepie nie wystarczaja do pytania.
+Order (from the most certain):
+1. Catalog: the site requires a subscription (e.g. Netflix)            -> straight to the summary,
+2. Catalog: the site also works for free (YouTube, Allegro Smart!) -> a question to the user,
+3. Frequently visited sites outside the catalog -> the model judges: paid service (question), shop with a paid
+   programme (a question about the PROGRAMME, e.g. "Allegro Smart!"), ordinary site (skipped), don't know
+   (a question only with traces of a plan in the URLs: subscription, premium, membership...),
+4. The rest -> skipped. Without the model - as "don't know".
+Account, basket or payment pages of a shop alone are not enough for a question.
 """
 
 from __future__ import annotations
@@ -21,7 +21,7 @@ from llm.tasks.classify_domains import ClassifyDomains, ClassifyDomainsInput, Do
 from tools.hooks.progress import report
 
 NAME = "detect_subscriptions"
-LABEL = "Wykrywanie subskrypcji"
+LABEL = "Subscription detection"
 CRITICAL = True
 CACHEABLE = True
 USES_LLM = True
@@ -72,12 +72,12 @@ def run(inp: Input) -> Detection:
                 source="history",
                 confidence=0.7,
                 usage=summary,
-                notes=["Wykryta w historii – uzupełnij plan i kwotę."],
+                notes=["Detected in history - fill in the plan and amount."],
             ))
         elif not usage.rare:
-            reason = f"{usage.key} działa też bez abonamentu – czy płacisz za {service.name}?"
+            reason = f"{usage.key} also works without a plan - do you pay for {service.name}?"
             if subscription_evidence(usage):
-                reason += " Odwiedzałeś strony abonamentu."
+                reason += " You visited the plan pages."
             result.uncertain.append(Candidate(
                 key=usage.key, name=service.name, reason=reason,
                 service_id=service.id, contract=service.contract, plans=service.plans,
@@ -89,10 +89,10 @@ def run(inp: Input) -> Detection:
     unknown.sort(key=lambda u: (bool(subscription_evidence(u)), u.visits), reverse=True)
     if len(unknown) > max_llm:
         result.ignored += len(unknown) - max_llm
-        result.notes.append(f"Pominięto {len(unknown) - max_llm} rzadziej odwiedzanych domen.")
+        result.notes.append(f"Skipped {len(unknown) - max_llm} less frequently visited domains.")
         unknown = unknown[:max_llm]
     if unknown:
-        report(f"Sprawdzam {len(unknown)} nieznanych stron…", NAME)
+        report(f"Checking {len(unknown)} unknown sites…", NAME)
         answer = ClassifyDomains().run(ClassifyDomainsInput(domains=[
             DomainInfo(domain=u.key, visits=u.visits, active_days=u.active_days, billing_paths=u.billing_paths,
                        sample_paths=u.sample_paths[:8])
@@ -106,11 +106,11 @@ def run(inp: Input) -> Detection:
             kind = verdict.kind if verdict else "unknown"
             evidence = subscription_evidence(usage)
             if kind == "subscription":
-                reason = "Model: płatna usługa w abonamencie"
+                reason = "Model: paid subscription service"
             elif kind == "program":
-                reason = f"{usage.key} ma płatny program – czy z niego korzystasz?"
+                reason = f"{usage.key} has a paid programme - do you use it?"
             elif kind == "unknown" and evidence:
-                reason = "Odwiedzałeś strony abonamentu: " + ", ".join(evidence[:3])
+                reason = "You visited the plan pages: " + ", ".join(evidence[:3])
             else:
                 result.ignored += 1
                 continue
@@ -124,10 +124,10 @@ def run(inp: Input) -> Detection:
     if len(result.uncertain) > max_questions:
         dropped = len(result.uncertain) - max_questions
         result.uncertain = result.uncertain[:max_questions]
-        result.notes.append(f"Pokazano {max_questions} najczęściej odwiedzanych niepewnych stron (pominięto {dropped}).")
+        result.notes.append(f"Showing the {max_questions} most visited uncertain sites (skipped {dropped}).")
     return result
 
 
 def subscription_evidence(usage: DomainUsage) -> list[str]:
-    """Sciezki swiadczace o abonamencie (nie wystarcza samo "konto" czy "koszyk")."""
+    """Paths that indicate a plan ("account" or "basket" alone is not enough)."""
     return usage.subscription_paths

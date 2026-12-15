@@ -1,7 +1,7 @@
-"""Podsumowanie ustawien dla uzytkownika (zamiast listy z mnoznikami).
+"""Summary of the settings for the user (instead of a list of multipliers).
 
-Model pisze 2-4 zdania z faktow (zadanie summarize_preferences, walidowane). Bez modelu
-albo po nieudanej walidacji - opis z szablonu, tez bez wartosci technicznych i bez kwot.
+The model writes 2-4 sentences from facts (summarize_preferences task, validated). Without the model
+or after failed validation - a template description, also without technical values and amounts.
 """
 
 from __future__ import annotations
@@ -15,14 +15,14 @@ from core.models import Preferences
 from llm.tasks.summarize_preferences import SummarizePreferences, SummaryInput
 
 NAME = "summarize_preferences"
-LABEL = "Podsumowanie ustawień"
+LABEL = "Settings summary"
 CRITICAL = False
 USES_LLM = True
 
-TOPICS = {"value": "wartość do ceny", "duplicates": "usługi, które się dublują", "usage": "rzadko używane usługi",
-          "aggressiveness": "śmiałe cięcie", "price": "cena", "penalty": "unikanie kar"}
-BOLDNESS = {"ostrożnie": "ostrożnie – tylko to, co oczywiste", "dość ostrożnie": "dość ostrożnie",
-            "umiarkowanie": "z umiarem", "dość śmiało": "dość śmiało", "śmiało": "śmiało"}
+TOPICS = {"value": "value for money", "duplicates": "services that overlap", "usage": "rarely used services",
+          "aggressiveness": "bold cutting", "price": "price", "penalty": "avoiding penalties"}
+BOLDNESS = {"carefully": "carefully - only the obvious", "fairly carefully": "fairly carefully",
+            "moderately": "moderately", "fairly boldly": "fairly boldly", "boldly": "boldly"}
 
 
 class Input(BaseModel):
@@ -45,33 +45,33 @@ def _boldness(prefs: Preferences) -> str:
 
 def facts_for(prefs: Preferences) -> dict:
     return {
-        "glowne_kryterium": "ile usługa daje za swoją cenę, potem to, jak często jej używasz",
-        "jak_ciac": _boldness(prefs),
-        "dublujace_sie": "zostaje najlepsza z nich" if prefs.dedupe > -0.75 else "zostają, chyba że w śmielszym wariancie",
-        "zostaw": list(prefs.keep),
-        "kary": "unikać kar za wcześniejszą rezygnację" if prefs.avoid_penalties else "kary są dopuszczalne",
-        "odpowiedzi": {TOPICS[k]: _answer_word(v) for k, v in prefs.answers.items() if k in TOPICS},
-        "warianty": "zawsze dwa: zrównoważony i oszczędniejszy",
+        "main_criterion": "how much the service gives for its price, then how often you use it",
+        "how_to_cut": _boldness(prefs),
+        "overlapping": "the best one of them stays" if prefs.dedupe > -0.75 else "stay, except in the bolder variant",
+        "keep": list(prefs.keep),
+        "penalties": "avoid penalties for early cancellation" if prefs.avoid_penalties else "penalties are acceptable",
+        "answers": {TOPICS[k]: _answer_word(v) for k, v in prefs.answers.items() if k in TOPICS},
+        "variants": "always two: balanced and thriftier",
     }
 
 
 def template_summary(prefs: Preferences) -> str:
-    parts = [f"Ocenię każdą usługę przede wszystkim po tym, ile daje za swoją cenę, a potem po tym, jak często "
-             f"z niej korzystasz. Tnę {_boldness(prefs)}."]
+    parts = [f"I will judge each service mainly by how much it gives for its price, and then by how often "
+             f"you use it. I cut {_boldness(prefs)}."]
     if prefs.dedupe > -0.75:
-        parts.append("Z usług, które się dublują (np. kilka serwisów z serialami), zostawię najlepszą.")
+        parts.append("Of the services that overlap (e.g. several series platforms), I'll keep the best one.")
     topics = {k: v for k, v in prefs.answers.items() if k in TOPICS and k not in ("penalty", "aggressiveness")}
     important = [TOPICS[k] for k, v in topics.items() if v >= 0.5]
     minor = [TOPICS[k] for k, v in topics.items() if v <= -0.5]
     if important:
-        parts.append("Szczególnie zwracam uwagę na: " + ", ".join(important) + ".")
+        parts.append("I pay particular attention to: " + ", ".join(important) + ".")
     if minor:
-        parts.append("Mniejsze znaczenie ma dla Ciebie: " + ", ".join(minor) + ".")
+        parts.append("Less important to you: " + ", ".join(minor) + ".")
     if prefs.keep:
-        parts.append("Nie ruszam: " + ", ".join(prefs.keep) + ".")
-    parts.append("Omijam usługi z karą za wcześniejszą rezygnację." if prefs.avoid_penalties
-                 else "Kara za wcześniejszą rezygnację nie wyklucza usługi.")
-    parts.append("Pokażę dwa warianty: zrównoważony i oszczędniejszy.")
+        parts.append("I won't touch: " + ", ".join(prefs.keep) + ".")
+    parts.append("I skip services with a penalty for early cancellation." if prefs.avoid_penalties
+                 else "A penalty for early cancellation does not exclude a service.")
+    parts.append("I'll show two variants: balanced and thriftier.")
     return " ".join(parts)
 
 

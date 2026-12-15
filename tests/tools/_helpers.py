@@ -1,4 +1,4 @@
-"""Pomocniki dla testow tooli: FakeLLM, generatory baz historii, fabryki danych."""
+"""Helpers for tool tests: FakeLLM, history database generators, data factories."""
 
 from __future__ import annotations
 
@@ -18,12 +18,12 @@ NOW = datetime(2026, 12, 1, 12, 0, tzinfo=timezone.utc)
 
 
 def recorded(name: str) -> dict:
-    """Nagrana odpowiedz modelu z tests/fixtures/llm/<name>.json."""
+    """A recorded model answer from tests/fixtures/llm/<name>.json."""
     return json.loads((FIXTURES / "llm" / f"{name}.json").read_text(encoding="utf-8"))
 
 
 def hash_vector(text: str, dims: int = 256) -> list[float]:
-    """Deterministyczny 'embedding': worek slow (5-literowe rdzenie) zahashowany do wektora."""
+    """Deterministic 'embedding': a bag of words (5-letter stems) hashed into a vector."""
     vector = [0.0] * dims
     for word in fold(text).split():
         word = "".join(c for c in word if c.isalnum())
@@ -33,7 +33,7 @@ def hash_vector(text: str, dims: int = 256) -> list[float]:
 
 
 class FakeLLM:
-    """Zastepuje Ollame w testach. Odpowiedzi ustawia sie per zadanie: fake.respond(task, odp1, odp2...)."""
+    """Replaces Ollama in tests. Answers are set per task: fake.respond(task, answer1, answer2...)."""
 
     model = "fake-model"
     embed_model = "fake-embed"
@@ -56,7 +56,7 @@ class FakeLLM:
         self.images.extend(images or [])
         queue = self.responses.get(task)
         if not queue:
-            raise LLMError(f"FakeLLM: brak odpowiedzi dla zadania {task}")
+            raise LLMError(f"FakeLLM: no answer for task {task}")
         answer = queue.pop(0) if len(queue) > 1 else queue[0]
         if isinstance(answer, Exception):
             raise answer
@@ -117,7 +117,7 @@ def sub(name: str, price: str | int | float, days: int | None = None, *, contrac
 
 
 def user_case() -> list[Subscription]:
-    """Przypadek ze zgloszenia: trzy serwisy z serialami, YouTube Premium (muzyka), Xbox bez danych o uzyciu."""
+    """The case from the bug report: three series platforms, YouTube Premium (music), Xbox without usage data."""
     return [
         sub("Netflix", 49, 2, active_90=25),
         sub("HBO Max", 39.99, 170, active_90=0),
@@ -131,18 +131,18 @@ def user_case() -> list[Subscription]:
 
 ASSESSMENT = {
     "services": [
-        {"name": "Netflix", "does": "seriale i filmy", "known": True, "value": 4, "value_reason": "Duży katalog za rozsądną cenę."},
-        {"name": "HBO Max", "does": "seriale i filmy", "known": True, "value": 3, "value_reason": "Dobre seriale, węższy katalog."},
-        {"name": "Disney+", "does": "seriale i filmy", "known": True, "value": 3, "value_reason": "Głównie filmy familijne."},
-        {"name": "YouTube Premium", "does": "YouTube bez reklam i muzyka", "known": True, "value": 4,
-         "value_reason": "YouTube bez reklam razem z muzyką."},
-        {"name": "Spotify", "does": "streaming muzyki", "known": True, "value": 4, "value_reason": "Muzyka i podcasty."},
-        {"name": "Xbox Game Pass", "does": "abonament na gry", "known": True, "value": 4,
-         "value_reason": "Setki gier w abonamencie."},
-        {"name": "Adobe CC", "does": "programy graficzne", "known": True, "value": 2,
-         "value_reason": "Drogi pakiet, jeśli nie pracujesz w grafice."},
+        {"name": "Netflix", "does": "series and films", "known": True, "value": 4, "value_reason": "Big catalogue for a reasonable price."},
+        {"name": "HBO Max", "does": "series and films", "known": True, "value": 3, "value_reason": "Good series, narrower catalogue."},
+        {"name": "Disney+", "does": "series and films", "known": True, "value": 3, "value_reason": "Mainly family films."},
+        {"name": "YouTube Premium", "does": "YouTube without ads and music", "known": True, "value": 4,
+         "value_reason": "YouTube without ads together with music."},
+        {"name": "Spotify", "does": "music streaming", "known": True, "value": 4, "value_reason": "Music and podcasts."},
+        {"name": "Xbox Game Pass", "does": "game subscription", "known": True, "value": 4,
+         "value_reason": "Hundreds of games in the subscription."},
+        {"name": "Adobe CC", "does": "graphics software", "known": True, "value": 2,
+         "value_reason": "An expensive bundle unless you work in graphics."},
     ],
-    "groups": [{"need": "seriale i filmy", "members": ["Netflix", "HBO Max", "Disney+"]}],
+    "groups": [{"need": "series and films", "members": ["Netflix", "HBO Max", "Disney+"]}],
 }
 
 

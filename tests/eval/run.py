@@ -1,9 +1,9 @@
-"""Ocena modeli na prawdziwych danych: odczyt faktur i zrzutow, rozpoznawanie domen, dublujace sie uslugi,
-poprawki tekstem, cele oszczedzania i uzasadnienia. Wynik: tabela w logs/eval/raport_<czas>.md (+ .json).
+"""Model evaluation on real data: reading invoices and screenshots, domain recognition, overlapping services,
+text corrections, saving goals and explanations. Result: a table in logs/eval/report_<time>.md (+ .json).
 
-Uzycie (Ollama musi dzialac albo --start uruchomi wlasna z runtime/ i pobierze modele):
+Usage (Ollama must be running, or --start launches its own from runtime/ and downloads the models):
     python -m tests.eval.run --models qwen3.5:4b,gemma4:e4b --start
-    python -m tests.eval.run --models none            # sam tryb bez modelu (reguly) - punkt odniesienia
+    python -m tests.eval.run --models none            # no-model mode only (rules) - the baseline
     python -m tests.eval.run --models qwen3.5:4b --base-url http://127.0.0.1:11434 --only documents
 """
 
@@ -58,12 +58,12 @@ def score_documents(log: list[str]) -> dict:
             else:
                 if period is not None:
                     period_total += 1
-                hits.append(f"BRAK {service} {amount}")
+                hits.append(f"MISSING {service} {amount}")
         extra += len(got)
-        log.append(f"- {name} ({took:.1f} s, metoda {out.method}): " + "; ".join(hits)
-                   + (f"; NADMIAROWE: {', '.join(f'{s.name} {s.price}' for s in got)}" if got else ""))
-    return {"kwoty": f"{found}/{expected}", "nazwy": f"{correct}/{expected}", "okresy": f"{periods}/{period_total}",
-            "nadmiarowe": extra, "_score": (found + correct + periods) / (2 * expected + period_total) - 0.05 * extra}
+        log.append(f"- {name} ({took:.1f} s, method {out.method}): " + "; ".join(hits)
+                   + (f"; EXTRA: {', '.join(f'{s.name} {s.price}' for s in got)}" if got else ""))
+    return {"amounts": f"{found}/{expected}", "names": f"{correct}/{expected}", "periods": f"{periods}/{period_total}",
+            "extra": extra, "_score": (found + correct + periods) / (2 * expected + period_total) - 0.05 * extra}
 
 
 def score_domains(log: list[str]) -> dict:
@@ -74,8 +74,8 @@ def score_domains(log: list[str]) -> dict:
     verdicts = {v.domain: v.kind for v in (result.value.domains if result.value else [])}
     good = sum(verdicts.get(d) == want for d, want in cases.DOMAINS)
     wrong = sum(verdicts.get(d) not in (want, "unknown") for d, want in cases.DOMAINS)
-    log.append("- domeny: " + ", ".join(f"{d}={verdicts.get(d, '?')}" for d, _ in cases.DOMAINS))
-    return {"trafne": f"{good}/{len(cases.DOMAINS)}", "bledne": wrong, "zrodlo": result.source,
+    log.append("- domains: " + ", ".join(f"{d}={verdicts.get(d, '?')}" for d, _ in cases.DOMAINS))
+    return {"correct": f"{good}/{len(cases.DOMAINS)}", "wrong": wrong, "source": result.source,
             "_score": (good - wrong) / len(cases.DOMAINS)}
 
 
@@ -90,11 +90,11 @@ def score_overlaps(log: list[str]) -> dict:
         wanted = {frozenset((a, b)) for g in groups for a in g for b in g if a < b}
         tp, fp, fn = tp + len(predicted & wanted), fp + len(predicted - wanted), fn + len(wanted - predicted)
         log.append(f"- {', '.join(names)} -> " + ("; ".join(f"{g.need}: {', '.join(g.members)}" for g in out.groups)
-                                                  or "brak grup") + f" ({out.source})")
+                                                  or "no groups") + f" ({out.source})")
     precision = tp / (tp + fp) if tp + fp else 1.0
     recall = tp / (tp + fn) if tp + fn else 1.0
     f1 = 2 * precision * recall / (precision + recall) if precision + recall else 0.0
-    return {"precyzja": f"{precision:.2f}", "pelnosc": f"{recall:.2f}", "F1": f"{f1:.2f}", "_score": f1}
+    return {"precision": f"{precision:.2f}", "recall": f"{recall:.2f}", "F1": f"{f1:.2f}", "_score": f1}
 
 
 def score_corrections(log: list[str]) -> dict:
@@ -107,8 +107,8 @@ def score_corrections(log: list[str]) -> dict:
         actual = {fold(n): v for n, v in got.items()}
         ok = actual == expected
         good += ok
-        log.append(f"- „{text}” -> {'OK' if ok else 'ZLE'} ({out.source}): {got}")
-    return {"poprawne": f"{good}/{len(cases.CORRECTIONS)}", "_score": good / len(cases.CORRECTIONS)}
+        log.append(f"- \"{text}\" -> {'OK' if ok else 'WRONG'} ({out.source}): {got}")
+    return {"correct": f"{good}/{len(cases.CORRECTIONS)}", "_score": good / len(cases.CORRECTIONS)}
 
 
 def score_preferences(log: list[str]) -> dict:
@@ -126,13 +126,13 @@ def score_preferences(log: list[str]) -> dict:
                 checks.append(prefs.answers.get(key) == value)
         ok = all(checks)
         good += ok
-        log.append(f"- „{text}” -> {'OK' if ok else 'ZLE'}: suwaki={prefs.answers}, kary={prefs.avoid_penalties}, "
-                   f"zostaw={prefs.keep}")
-    return {"poprawne": f"{good}/{len(cases.PREFERENCES)}", "_score": good / len(cases.PREFERENCES)}
+        log.append(f"- \"{text}\" -> {'OK' if ok else 'WRONG'}: sliders={prefs.answers}, penalties={prefs.avoid_penalties}, "
+                   f"keep={prefs.keep}")
+    return {"correct": f"{good}/{len(cases.PREFERENCES)}", "_score": good / len(cases.PREFERENCES)}
 
 
 def score_texts(log: list[str]) -> dict:
-    """Uzasadnienie, streszczenie celu i kafelki: ile tekstow modelu przeszlo walidacje (reszta = szablon)."""
+    """Explanation, goal summary and tiles: how many model texts passed validation (the rest = template)."""
     def usage(days: int, active: int) -> UsageSummary:
         return UsageSummary(days_since_last_use=days, active_days_90=active)
 
@@ -147,22 +147,22 @@ def score_texts(log: list[str]) -> dict:
     explained = tools.call("explain", variants=variants, items=items, preferences=prefs).variants
     summary = tools.call("summarize_preferences", preferences=prefs)
     goals = tools.call("goal_suggestions", subscriptions=subs)
-    questions = tools.call("preference_questions", subscriptions=subs, goal="jedna platforma do muzyki")
-    log.append("- decyzja (zrównoważony): " + "; ".join(f"{d.action} {d.name}: {d.reason}"
+    questions = tools.call("preference_questions", subscriptions=subs, goal="one platform for music")
+    log.append("- decision (balanced): " + "; ".join(f"{d.action} {d.name}: {d.reason}"
                                                        for d in selections[0].decisions))
-    log.append(f"- suwaki ({questions.source}): " + ", ".join(q.key for q in questions.questions))
+    log.append(f"- sliders ({questions.source}): " + ", ".join(q.key for q in questions.questions))
     llm_texts = (sum(v.explanation_source == "llm" for v in explained) + (summary.source == "llm")
                  + (goals.source == "llm") + (questions.source == "llm"))
     total = len(explained) + 3
-    log.append(f"- uzasadnienie ({explained[0].explanation_source}): {explained[0].explanation}")
-    log.append(f"- streszczenie celu ({summary.source}): {summary.text}")
-    log.append(f"- kafelki ({goals.source}): " + " | ".join(t.goal for t in goals.tiles))
-    return {"teksty modelu": f"{llm_texts}/{total}", "_score": llm_texts / total}
+    log.append(f"- explanation ({explained[0].explanation_source}): {explained[0].explanation}")
+    log.append(f"- goal summary ({summary.source}): {summary.text}")
+    log.append(f"- tiles ({goals.source}): " + " | ".join(t.goal for t in goals.tiles))
+    return {"model texts": f"{llm_texts}/{total}", "_score": llm_texts / total}
 
 
-SECTIONS = {"documents": ("Faktury i zrzuty", score_documents), "domains": ("Domeny", score_domains),
-            "overlaps": ("Dublujące się usługi", score_overlaps), "corrections": ("Poprawki tekstem", score_corrections),
-            "preferences": ("Cele", score_preferences), "texts": ("Teksty dla użytkownika", score_texts)}
+SECTIONS = {"documents": ("Invoices and screenshots", score_documents), "domains": ("Domains", score_domains),
+            "overlaps": ("Overlapping services", score_overlaps), "corrections": ("Text corrections", score_corrections),
+            "preferences": ("Cele", score_preferences), "texts": ("Texts for the user", score_texts)}
 
 
 def connect(model: str, base_url: str, start: bool):
@@ -176,7 +176,7 @@ def connect(model: str, base_url: str, start: bool):
 
         runtime = LocalRuntime(settings.model_copy(update={"mode": "local", "embed_model": ""}))
         if not runtime.prepare():
-            raise SystemExit(f"Nie udało się przygotować modelu {model}: {runtime.message}")
+            raise SystemExit(f"Could not prepare model {model}: {runtime.message}")
         return runtime
     from llm.client import OllamaClient
 
@@ -188,10 +188,10 @@ def connect(model: str, base_url: str, start: bool):
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--models", default="none", help="lista po przecinku; 'none' = bez modelu")
+    parser.add_argument("--models", default="none", help="comma-separated list; 'none' = no model")
     parser.add_argument("--base-url", default="http://127.0.0.1:11434")
-    parser.add_argument("--start", action="store_true", help="uruchom wlasna Ollame z runtime/ i pobierz modele")
-    parser.add_argument("--only", default=",".join(SECTIONS), help="sekcje po przecinku: " + ", ".join(SECTIONS))
+    parser.add_argument("--start", action="store_true", help="start own Ollama from runtime/ and download the models")
+    parser.add_argument("--only", default=",".join(SECTIONS), help="comma-separated sections: " + ", ".join(SECTIONS))
     args = parser.parse_args()
 
     tools.discover()
@@ -199,7 +199,7 @@ def main() -> int:
     report_dir = paths.logs / "eval"
     report_dir.mkdir(parents=True, exist_ok=True)
     results: dict[str, dict] = {}
-    lines = [f"# Ocena modeli – {datetime.now():%Y-%m-%d %H:%M}", ""]
+    lines = [f"# Model evaluation - {datetime.now():%Y-%m-%d %H:%M}", ""]
     for model in [m.strip() for m in args.models.split(",") if m.strip()]:
         runtime = connect(model, args.base_url, args.start)
         lines += [f"## {model}", ""]
@@ -212,8 +212,8 @@ def main() -> int:
                 try:
                     score = scorer(log)
                 except Exception as error:
-                    score = {"blad": f"{type(error).__name__}: {error}", "_score": 0.0}
-                score["czas_s"] = round(time.perf_counter() - started, 1)
+                    score = {"error": f"{type(error).__name__}: {error}", "_score": 0.0}
+                score["time_s"] = round(time.perf_counter() - started, 1)
                 results[model][key] = score
                 print(f"[{model}] {title}: " + ", ".join(f"{k}={v}" for k, v in score.items() if not k.startswith("_")),
                       flush=True)
@@ -222,17 +222,17 @@ def main() -> int:
         if runtime is not None:
             runtime.stop()
     keys = [k.strip() for k in args.only.split(",") if k.strip()]
-    table = ["| model | " + " | ".join(SECTIONS[k][0] for k in keys) + " | razem |",
+    table = ["| model | " + " | ".join(SECTIONS[k][0] for k in keys) + " | total |",
              "|---" * (len(keys) + 2) + "|"]
     for model, scores in results.items():
         values = [scores[k]["_score"] for k in keys]
         table.append(f"| {model} | " + " | ".join(f"{v:.2f}" for v in values) + f" | {sum(values) / len(values):.2f} |")
     lines[2:2] = [*table, ""]
-    (report_dir / f"raport_{stamp}.md").write_text("\n".join(lines), encoding="utf-8")
-    (report_dir / f"raport_{stamp}.json").write_text(json.dumps(results, ensure_ascii=False, indent=2, default=str),
+    (report_dir / f"report_{stamp}.md").write_text("\n".join(lines), encoding="utf-8")
+    (report_dir / f"report_{stamp}.json").write_text(json.dumps(results, ensure_ascii=False, indent=2, default=str),
                                                      encoding="utf-8")
     print("\n".join(table))
-    print(f"Raport: {report_dir / f'raport_{stamp}.md'}")
+    print(f"Report: {report_dir / f'report_{stamp}.md'}")
     return 0
 
 

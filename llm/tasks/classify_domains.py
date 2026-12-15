@@ -1,5 +1,5 @@
-"""Zadanie LLM: czym sa nieznane domeny z historii - platna usluga, sklep/serwis z platnym programem
-(np. Allegro -> Allegro Smart!), zwykla strona albo "nie wiem". Jedno zapytanie dla wszystkich domen."""
+"""LLM task: what unknown domains from the history are - a paid service, a shop/site with a paid programme
+(e.g. Allegro -> Allegro Smart!), an ordinary site or "don't know". One request for all domains."""
 
 from __future__ import annotations
 
@@ -34,7 +34,7 @@ class ClassifyDomainsOutput(BaseModel):
 
 
 class ClassifyDomains(LLMTask[ClassifyDomainsInput, ClassifyDomainsOutput]):
-    """Jedno zapytanie dla wszystkich nieznanych domen (zamiast osobnego dla kazdej - duzo szybciej)."""
+    """One request for all unknown domains (instead of a separate one for each - much faster)."""
 
     name = "classify_domains"
     prompt = "classify_domains"
@@ -48,16 +48,16 @@ class ClassifyDomains(LLMTask[ClassifyDomainsInput, ClassifyDomainsOutput]):
         if sorted(got) != sorted(expected):
             missing = sorted(set(expected) - set(got))
             extra = sorted(set(got) - set(expected))
-            problems.append(f"Odpowiedz musi zawierac kazda domene dokladnie raz. Brakuje: {missing}, nadmiarowe: {extra}.")
+            problems.append(f"The answer must contain every domain exactly once. Missing: {missing}, extra: {extra}.")
         for verdict in out.domains:
             name = verdict.service_name.strip()
             if verdict.kind == "subscription" and not name:
-                problems.append(f"{verdict.domain}: dla kind=subscription podaj service_name.")
+                problems.append(f"{verdict.domain}: for kind=subscription give service_name.")
             if verdict.kind == "program" and (not name or name.lower() == verdict.domain.lower()):
-                problems.append(f"{verdict.domain}: dla kind=program podaj nazwe platnego programu "
-                                "(np. 'Allegro Smart!'), nie domene.")
+                problems.append(f"{verdict.domain}: for kind=program give the name of the paid programme "
+                                "(e.g. 'Allegro Smart!'), not the domain.")
             if len(name) > 40 or re.search(r"https?://|www\.|[{}<>]", name):
-                problems.append(f"{verdict.domain}: service_name ma byc krotka nazwa uslugi, bez adresow.")
+                problems.append(f"{verdict.domain}: service_name must be a short service name, without addresses.")
         return problems
 
     def fallback(self, inp: ClassifyDomainsInput) -> ClassifyDomainsOutput:

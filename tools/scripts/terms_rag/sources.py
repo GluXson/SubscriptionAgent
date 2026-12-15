@@ -1,4 +1,4 @@
-"""Skad bierzemy regulaminy: przekazane dokumenty, data/terms/<nazwa>.*, strona z katalogu."""
+"""Where terms of service come from: passed documents, data/terms/<name>.*, the catalog page."""
 
 from __future__ import annotations
 
@@ -69,7 +69,7 @@ def from_user_folder(name: str) -> TermsDocument | None:
     for path in sorted(paths.user_terms.glob(f"{slug(name)}.*")):
         text = _read_file(path)
         if text.strip():
-            return TermsDocument(subscription=name, text=text, source=f"plik {path.name}")
+            return TermsDocument(subscription=name, text=text, source=f"file {path.name}")
     return None
 
 

@@ -1,7 +1,7 @@
 {
-  "notice_period": {"found": true, "value": "2 dni przed odnowieniem", "quote": "Aby uniknąć opłaty za kolejny okres, należy anulować subskrypcję najpóźniej 2 dni przed datą odnowienia."},
-  "penalty": {"found": true, "value": "brak kar za plan miesięczny", "quote": "StreamFlix nie pobiera żadnych kar ani opłat za rezygnację z subskrypcji miesięcznej."},
-  "refund": {"found": true, "value": "brak zwrotu za rozpoczęty okres", "quote": "Opłaty za rozpoczęte okresy rozliczeniowe nie podlegają zwrotowi, z wyjątkiem przypadków przewidzianych przepisami prawa."},
-  "auto_renewal": {"found": true, "value": "odnawia się automatycznie", "quote": "Subskrypcja odnawia się automatycznie na kolejny okres rozliczeniowy, dopóki nie zostanie anulowana."},
-  "cancel_method": {"found": true, "value": "ustawienia konta, zakładka Członkostwo", "quote": "Ten cytat nie istnieje w regulaminie i powinien zostać odrzucony."}
+  "notice_period": {"found": true, "value": "2 days before renewal", "quote": "To avoid being charged for the next period, cancel the subscription no later than 2 days before the renewal date."},
+  "penalty": {"found": true, "value": "no penalties for the monthly plan", "quote": "StreamFlix does not charge any penalties or fees for cancelling a monthly subscription."},
+  "refund": {"found": true, "value": "no refund for a started period", "quote": "Fees for billing periods that have started are non-refundable, except where required by law."},
+  "auto_renewal": {"found": true, "value": "renews automatically", "quote": "The subscription renews automatically for the next billing period until it is cancelled."},
+  "cancel_method": {"found": true, "value": "account settings, Membership tab", "quote": "This quote does not exist in the terms and should be rejected."}
 }

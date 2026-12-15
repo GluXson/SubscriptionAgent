@@ -1,12 +1,12 @@
-"""Wynik zachowania subskrypcji (0..1, im wyzszy, tym bardziej warto zostawic) i reguly ochrony.
+"""Subscription keep score (0..1, the higher, the more it is worth keeping) and protection rules.
 
-Skladowe (wagi z preferencji / suwakow):
-- wartosc do ceny (glowna): ocena modelu 1-5 (service_overlaps) - co usluga daje za swoja cene,
-- uzywanie (drugorzedne): dni z wizytami w 90 dniach, lagodnie - czas od ostatniego uzycia,
-- cena: tansze uslugi lekko zyskuja.
-Brakujacy skladnik (brak modelu albo historii) nie jest liczony - wagi pozostalych sie przeskalowuja.
-Gdy brak i wartosci, i uzywania, wynik jest neutralny (0,5) - brak danych nie spycha uslugi do rezygnacji.
-Uslugi chronione: "Zostaw subskrypcje", kara przy "bez kar", brak kwoty.
+Components (weights from preferences / sliders):
+- value for money (main): model rating 1-5 (service_overlaps) - what the service gives for its price,
+- usage (secondary): days with visits in 90 days, gently - time since last use,
+- price: cheaper services gain slightly.
+A missing component (no model or no history) is not counted - the weights of the others are rescaled.
+When both value and usage are missing, the score is neutral (0.5) - missing data does not push a service into cancellation.
+Protected services: "Keep subscription", a penalty with "no penalties", no amount.
 """
 
 from __future__ import annotations
@@ -19,7 +19,7 @@ from core.models import Preferences, ScoredSubscription, Subscription, Terms
 from core.textutil import fold
 
 NAME = "scoring"
-LABEL = "Wartościowanie subskrypcji"
+LABEL = "Subscription scoring"
 CRITICAL = True
 
 ACTIVE_DAYS_FULL = 15
@@ -40,7 +40,7 @@ class Output(BaseModel):
 
 
 def pln_monthly(sub: Subscription) -> Decimal | None:
-    """Cena miesieczna w zlotych (inne waluty przeliczone orientacyjnie)."""
+    """Monthly price in PLN (other currencies converted approximately)."""
     price = sub.monthly_price
     if price is None:
         return None
@@ -84,20 +84,20 @@ def keep_score(parts: dict[str, float], prefs: Preferences) -> float:
 def _rules(sub: Subscription, prefs: Preferences, terms: Terms | None) -> tuple[bool, list[str], list[str]]:
     reasons, warnings = [], []
     if sub.keep or fold(sub.name) in {fold(k) for k in prefs.keep}:
-        reasons.append("Zaznaczona jako „Zostaw subskrypcję”.")
+        reasons.append("Marked as \"Keep subscription\".")
     if sub.price is None:
-        reasons.append("Brak kwoty – uzupełnij ją, żeby ocenić tę usługę.")
+        reasons.append("No amount - fill it in to score this service.")
     penalty = sub.contract == "annual_with_penalty" or bool(terms and terms.has_penalty)
     if prefs.avoid_penalties and penalty:
-        reasons.append("Wcześniejsza rezygnacja grozi karą, a chcesz jej uniknąć.")
+        reasons.append("Cancelling early carries a penalty, and you want to avoid it.")
     elif penalty:
-        warnings.append("Możliwa kara za wcześniejsze zakończenie.")
+        warnings.append("Possible penalty for early termination.")
     if terms is not None and terms.notice_days:
-        warnings.append(f"Okres wypowiedzenia: {terms.notice_days} dni.")
+        warnings.append(f"Notice period: {terms.notice_days} days.")
     if sub.currency != "PLN" and sub.price is not None:
-        warnings.append(f"Cena w {sub.currency} – do porównania przeliczona orientacyjnie.")
+        warnings.append(f"Price in {sub.currency} - converted approximately for comparison.")
     if usage_component(sub) is None:
-        warnings.append("Brak danych o używaniu – decyduje wartość do ceny.")
+        warnings.append("No usage data - value for money decides.")
     return not reasons, reasons, warnings
 
 

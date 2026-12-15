@@ -1,8 +1,8 @@
-"""Zadanie LLM (wizyjne): subskrypcje z obrazu - strony faktury PDF, paragonu albo zrzutu ekranu.
+"""LLM task (vision): subscriptions from an image - PDF invoice pages, a receipt or a screenshot.
 
-Kazda pozycja ma dowod: dosłownie przepisany fragment obrazu z kwota (evidence) i z okresem
-(period_evidence). Python sprawdza, ze kwota wystepuje w dowodzie (i w warstwie tekstowej PDF,
-gdy jest) - zmyslona kwota wraca do modelu jako blad. Okres bez dowodu staje sie "unknown".
+Every item has evidence: a verbatim fragment of the image with the amount (evidence) and with the period
+(period_evidence). Python checks that the amount occurs in the evidence (and in the PDF text layer,
+when there is one) - an invented amount goes back to the model as an error. A period without evidence becomes "unknown".
 """
 
 from __future__ import annotations
@@ -16,8 +16,8 @@ from pydantic import BaseModel
 from core.textutil import find_amounts, fold, numbers_in
 from llm.task import LLMTask
 
-YEARLY = re.compile(r"rocz|\brok\b|\blat\b|annual|year|12\s*mies|/\s*r\b|/\s*rok")
-MONTHLY = re.compile(r"miesi|\bmies\b|/\s*m(c|ies)?\b|month|/\s*mo\b")
+YEARLY = re.compile(r"annual|year|12\s*months?|/\s*yr\b|/\s*y\b")
+MONTHLY = re.compile(r"month|/\s*mo\b|/\s*m\b")
 
 
 class ImageInput(BaseModel):
@@ -53,7 +53,7 @@ def amount_in(text: str, value: float) -> bool:
 
 
 def supported_period(item: ImageItem) -> Literal["monthly", "yearly", "unknown"]:
-    """Okres tylko wtedy, gdy wynika z przepisanego tekstu; inaczej "unknown"."""
+    """The period only when it follows from the transcribed text; otherwise "unknown"."""
     evidence = fold(f"{item.period_evidence} {item.evidence}")
     if item.period == "yearly" and YEARLY.search(evidence):
         return "yearly"
@@ -63,7 +63,7 @@ def supported_period(item: ImageItem) -> Literal["monthly", "yearly", "unknown"]
 
 
 class ExtractFromImage(LLMTask[ImageInput, ImageOutput]):
-    """Faktura (strona PDF jako obraz), paragon, zrzut ekranu z telefonu lub z Messengera."""
+    """An invoice (PDF page as an image), a receipt, a phone or Messenger screenshot."""
 
     name = "extract_image"
     prompt = "extract_image"
@@ -73,9 +73,9 @@ class ExtractFromImage(LLMTask[ImageInput, ImageOutput]):
     use_vision = True
 
     def render(self, inp: ImageInput) -> str:
-        parts = ["Odczytaj płatne subskrypcje z załączonego obrazu.", inp.hint]
+        parts = ["Read the paid subscriptions from the attached image.", inp.hint]
         if inp.text.strip():
-            parts.append("Warstwa tekstowa tego dokumentu (pomocniczo; kwoty przepisuj tak, jak są na obrazie):\n"
+            parts.append("Text layer of this document (auxiliary; copy amounts exactly as they appear in the image):\n"
                          + inp.text.strip()[:4000])
         return "\n\n".join(p for p in parts if p).strip()
 
@@ -88,19 +88,19 @@ class ExtractFromImage(LLMTask[ImageInput, ImageOutput]):
         text_amounts = bool(find_amounts(inp.text)) if inp.text else False
         for item in out.items:
             if not item.service.strip() or len(item.service) > 60:
-                problems.append("Każda pozycja potrzebuje krótkiej nazwy usługi (service).")
+                problems.append("Every item needs a short service name (service).")
             if not 0 < item.amount < 100_000:
-                problems.append(f"Kwota {item.amount} jest nieprawidłowa - przepisz kwotę z obrazu.")
+                problems.append(f"Amount {item.amount} is invalid - copy the amount from the image.")
             elif not item.evidence.strip():
-                problems.append(f"{item.service}: evidence musi zawierać przepisany z obrazu fragment z kwotą.")
+                problems.append(f"{item.service}: evidence must contain a fragment with the amount copied from the image.")
             elif not amount_in(item.evidence, item.amount):
-                problems.append(f"{item.service}: kwoty {item.amount} nie ma w evidence „{item.evidence[:80]}” - "
-                                "przepisz kwotę dokładnie z obrazu.")
+                problems.append(f"{item.service}: the amount {item.amount} is not in the evidence \"{item.evidence[:80]}\" - "
+                                "copy the amount exactly from the image.")
             elif text_amounts and not amount_in(inp.text, item.amount):
-                problems.append(f"{item.service}: kwoty {item.amount} nie ma w tekście dokumentu - "
-                                "sprawdź, czy to kwota do zapłaty.")
+                problems.append(f"{item.service}: the amount {item.amount} is not in the document text - "
+                                "check that it is the amount due.")
             key = (fold(item.service), round(item.amount, 2))
             if key in seen:
-                problems.append(f"Pozycja {item.service} {item.amount} jest powtórzona.")
+                problems.append(f"Item {item.service} {item.amount} is duplicated.")
             seen.add(key)
         return problems

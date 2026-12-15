@@ -1,4 +1,4 @@
-"""Zapis kazdego wywolania toola do logs/traces/*.jsonl."""
+"""Writes every tool call to logs/traces/*.jsonl."""
 
 from __future__ import annotations
 

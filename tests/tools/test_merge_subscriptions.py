@@ -1,4 +1,4 @@
-"""Testy merge_subscriptions: laczenie zrodel bez dubli i bez nadpisywania recznych kwot."""
+"""merge_subscriptions tests: merging sources without duplicates and without overwriting manual amounts."""
 
 from decimal import Decimal
 
@@ -43,6 +43,6 @@ def test_changes_describe_what_files_added():
            Subscription(name="Spotify", price=Decimal("29.99"), source="invoice"),
            Subscription(name="Audible", price=Decimal("39.90"), source="invoice")]
     out = tools.call("merge_subscriptions", current=history, new=new)
-    assert out.changes == ["Netflix: uzupełniono kwotę 49,00 zł / mies. w pozycji z historii.",
-                           "Spotify: zostaje Twoja kwota 26,99 zł / mies. (w pliku: 29,99 zł / mies.).",
-                           "Audible: nowa pozycja – 39,90 zł / mies."]
+    assert out.changes == ["Netflix: filled in the amount 49.00 PLN / month in the item from history.",
+                           "Spotify: your amount 26.99 PLN / month stays (in the file: 29.99 PLN / month).",
+                           "Audible: new item - 39.90 PLN / month"]

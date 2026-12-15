@@ -1,4 +1,4 @@
-"""Testy browser_history: Chromium i Firefox, uszkodzone wiersze, zablokowane pliki, glebokie wyszukiwanie."""
+"""browser_history tests: Chromium and Firefox, damaged rows, locked files, deep search."""
 
 from _helpers import NOW, days_ago, make_chromium_history, make_firefox_history
 
@@ -20,7 +20,7 @@ def test_reads_chromium_and_firefox(sandbox):
         ("https://www.netflix.com/browse?token=SECRET", days_ago(2)),
         ("https://www.netflix.com/YourAccount", days_ago(40)),
         ("chrome://settings", days_ago(1)),
-        ("https://stara.strona.pl/", days_ago(500)),
+        ("https://old.site.example/", days_ago(500)),
     ])
     firefox = make_firefox_history(sandbox / "ff" / "places.sqlite", [
         ("https://open.spotify.com/album/1", days_ago(5)),
@@ -43,10 +43,10 @@ def test_reads_chromium_and_firefox(sandbox):
 
 def test_missing_database_is_reported_not_raised(sandbox):
     out = tools.call("browser_history", sources=[
-        {"browser": "chrome:Brak", "kind": "chromium", "path": str(sandbox / "nie_ma" / "History")},
+        {"browser": "chrome:Missing", "kind": "chromium", "path": str(sandbox / "missing" / "History")},
     ], now=NOW)
     assert out.visits == []
-    assert out.errors and "chrome:Brak" in out.errors[0]
+    assert out.errors and "chrome:Missing" in out.errors[0]
 
 
 def test_no_sources_found(sandbox):
@@ -59,7 +59,7 @@ def test_malformed_rows_are_skipped_not_fatal(sandbox):
 
     chrome = make_chromium_history(sandbox / "chrome2" / "History", [
         ("https://www.netflix.com/browse", days_ago(1)),
-        ("http://[nieprawidlowy-ipv6/strona", days_ago(1)),
+        ("http://[invalid-ipv6/page", days_ago(1)),
         ("https://www.max.com/", days_ago(3)),
     ])
     conn = sqlite3.connect(chrome)
@@ -72,17 +72,17 @@ def test_malformed_rows_are_skipped_not_fatal(sandbox):
         {"browser": "chrome:Default", "kind": "chromium", "path": str(chrome)},
     ], now=NOW)
     assert sorted(v.host for v in out.visits) == ["www.max.com", "www.netflix.com"]
-    assert out.sources[0].skipped == 2 and out.sources[0].method == "kopia współdzielona"
+    assert out.sources[0].skipped == 2 and out.sources[0].method == "shared copy"
     assert not out.errors
 
 
 def test_one_broken_browser_does_not_stop_others(sandbox):
     good = make_chromium_history(sandbox / "ok" / "History", [("https://www.netflix.com/", days_ago(1))])
-    broken = sandbox / "zly" / "History"
+    broken = sandbox / "bad" / "History"
     broken.parent.mkdir()
-    broken.write_bytes(b"to nie jest baza sqlite")
+    broken.write_bytes(b"this is not an sqlite database")
     out = tools.call("browser_history", sources=[
-        {"browser": "zepsuta", "kind": "chromium", "path": str(broken)},
+        {"browser": "broken", "kind": "chromium", "path": str(broken)},
         {"browser": "dobra", "kind": "chromium", "path": str(good)},
     ], now=NOW)
     assert out.read == ["dobra"] and len(out.visits) == 1
@@ -125,8 +125,8 @@ def test_permission_error_is_a_read_error_not_a_lock(sandbox, monkeypatch):
                      now=NOW)
     source = out.sources[0]
     assert source.error and not source.locked and not source.locked_by
-    assert len([a for a in source.attempts if a.startswith("kopia współdzielona")]) == 3
-    assert "zablokowany" not in out.errors[0]
+    assert len([a for a in source.attempts if a.startswith("shared copy")]) == 3
+    assert "locked" not in out.errors[0]
     assert bh.outcome(out).state == "failed" and not bh.outcome(out).locked
 
 
@@ -142,7 +142,7 @@ def _refusing_connect(real):
 
 
 def test_copy_does_not_depend_on_shutil_copy2(sandbox, monkeypatch):
-    """Python 3.12 na Windows: copy2 -> CopyFile2 -> WinError 32, gdy Chrome trzyma plik. Nie uzywamy copy2."""
+    """Python 3.12 on Windows: copy2 -> CopyFile2 -> WinError 32 when Chrome holds the file. We do not use copy2."""
     import shutil
 
     def broken_copy2(*args, **kwargs):
@@ -152,7 +152,7 @@ def test_copy_does_not_depend_on_shutil_copy2(sandbox, monkeypatch):
     chrome = make_chromium_history(sandbox / "c" / "History", [("https://www.netflix.com/", days_ago(1))])
     out = tools.call("browser_history", sources=[{"browser": "Chrome", "kind": "chromium", "path": str(chrome)}],
                      now=NOW)
-    assert len(out.visits) == 1 and out.sources[0].method == "kopia współdzielona"
+    assert len(out.visits) == 1 and out.sources[0].method == "shared copy"
 
 
 def test_deep_scan_finds_profiles_in_unusual_places(sandbox):
@@ -169,7 +169,7 @@ def test_deep_scan_finds_profiles_in_unusual_places(sandbox):
                                [("https://open.spotify.com/", days_ago(1))])
     no_profile = make_chromium_history(local / "SomeApp" / "History", [("https://a.pl/", days_ago(1))])
     (local / "Fake" / "User Data" / "Default").mkdir(parents=True)
-    (local / "Fake" / "User Data" / "Default" / "History").write_text("to nie jest sqlite")
+    (local / "Fake" / "User Data" / "Default" / "History").write_text("this is not sqlite")
     (local / "Fake" / "User Data" / "Default" / "Preferences").write_text("{}")
 
     found = deep_scan([sandbox / "AppData"])
@@ -185,7 +185,7 @@ def test_deep_scan_finds_profiles_in_unusual_places(sandbox):
 
 
 class _LockedFile:
-    """Plik, w ktorym kilka bajtow jest zablokowanych jak przez LockFileEx w dzialajacej przegladarce."""
+    """A file in which a few bytes are locked as by LockFileEx in a running browser."""
 
     def __init__(self, data: bytes, locked: range):
         import io
@@ -226,7 +226,7 @@ def test_locked_byte_region_is_zero_filled_not_fatal(sandbox, monkeypatch):
     monkeypatch.setattr(bh, "open_shared", lambda path: _LockedFile(data, range(300, 305)))
     monkeypatch.setattr(os, "fstat", lambda fd: type("S", (), {"st_size": len(data)})())
     target = sandbox / "copy.bin"
-    bh.shared_copy(sandbox / "zrodlo", target)
+    bh.shared_copy(sandbox / "source", target)
     copied = target.read_bytes()
     assert len(copied) == len(data)
     assert copied[288:304] == b"\0" * 16 and copied[304:320] == b"\0" * 16
@@ -244,7 +244,7 @@ def test_lock_outside_sqlite_lock_region_is_an_error(sandbox, monkeypatch):
     monkeypatch.setattr(bh, "open_shared", lambda path: _LockedFile(data, range(600, 605)))
     monkeypatch.setattr(os, "fstat", lambda fd: type("S", (), {"st_size": len(data)})())
     with pytest.raises(OSError):
-        bh.shared_copy(sandbox / "zrodlo", sandbox / "copy.bin")
+        bh.shared_copy(sandbox / "source", sandbox / "copy.bin")
 
 
 def test_locked_file_names_the_process_holding_it(sandbox, monkeypatch):
@@ -264,7 +264,7 @@ def test_locked_file_names_the_process_holding_it(sandbox, monkeypatch):
     assert "chrome.exe" in out.errors[0]
     assert bh.outcome(out).locked == [source]
     text = bh.report_text(out, running=["Google Chrome"])
-    assert "PID 4321" in text and "Uruchomione przeglądarki: Google Chrome" in text
+    assert "PID 4321" in text and "Running browsers: Google Chrome" in text
     assert (paths.logs / "history_report.txt").is_file()
 
 
@@ -285,7 +285,7 @@ def test_foreign_scan_source_does_not_block_others(sandbox):
     good = make_chromium_history(sandbox / "ok" / "History", [("https://www.netflix.com/", days_ago(1))])
     broken = sandbox / "SomeApp" / "History"
     broken.parent.mkdir()
-    broken.write_bytes(b"to nie jest baza sqlite")
+    broken.write_bytes(b"this is not an sqlite database")
     out = tools.call("browser_history", sources=[
         {"browser": "SomeApp (x)", "kind": "chromium", "path": str(broken), "foreign": True},
         {"browser": "Chrome", "kind": "chromium", "path": str(good)},
@@ -313,7 +313,7 @@ def test_failed_attempts_leave_no_copies_and_close_connections(sandbox, monkeypa
         return connection
 
     monkeypatch.setattr(bh.sqlite3, "connect", tracking)
-    broken = sandbox / "zly" / "History"
+    broken = sandbox / "bad" / "History"
     broken.parent.mkdir()
     broken.write_bytes(b"SQLite format 3\x00" + b"\xff" * 4096)
     out = tools.call("browser_history", sources=[{"browser": "Chrome", "kind": "chromium", "path": str(broken)}],
@@ -324,7 +324,7 @@ def test_failed_attempts_leave_no_copies_and_close_connections(sandbox, monkeypa
     for connection in opened:
         try:
             connection.execute("SELECT 1")
-            raise AssertionError("polaczenie nie zostalo zamkniete")
+            raise AssertionError("the connection was not closed")
         except sqlite3.ProgrammingError:
             pass
 
@@ -332,7 +332,7 @@ def test_failed_attempts_leave_no_copies_and_close_connections(sandbox, monkeypa
 def test_orphaned_copies_are_removed_at_start(sandbox):
     orphan = paths.cache_dir("history") / "deadbeef"
     orphan.mkdir()
-    (orphan / "History").write_bytes(b"prywatne dane")
+    (orphan / "History").write_bytes(b"private data")
     tools.call("browser_history", sources=[], now=NOW)
     assert not orphan.exists()
 
@@ -393,4 +393,4 @@ def test_report_lists_attempts_and_sizes(sandbox):
     out = tools.call("browser_history", sources=[{"browser": "Chrome", "kind": "chromium", "path": str(chrome)}],
                      now=NOW)
     text = report_text(out)
-    assert "1 wizyt" in text and "kopia współdzielona: OK" in text and "rozmiar:" in text
+    assert "1 visits" in text and "shared copy: OK" in text and "size:" in text

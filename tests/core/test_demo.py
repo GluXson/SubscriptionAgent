@@ -1,6 +1,6 @@
-"""Dane wersji demo przechodza przez prawdziwe toole i daja zawsze ten sam, sensowny wynik.
+"""Demo data goes through the real tools and always gives the same, sensible result.
 
-Uruchamianie: python -m pytest tests/core/test_demo.py
+Run: python -m pytest tests/core/test_demo.py
 """
 
 from __future__ import annotations
@@ -48,7 +48,7 @@ def test_statement_fills_prices_and_adds_new_items():
     found, warnings = data.statement_subscriptions()
     merged = merge_subscriptions.run(merge_subscriptions.Input(current=result.confirmed, new=found))
     assert sorted(merged.merged) == ["Disney+", "HBO Max", "Netflix", "Tidal"]
-    assert "Spotify (drugie konto)" in merged.added
+    assert "Spotify (second account)" in merged.added
     assert all(s.price for s in merged.subscriptions)
     assert len(warnings) == 4
 

@@ -1,4 +1,4 @@
-"""Zadanie LLM: niezalezna weryfikacja uzasadnienia wzgledem faktow."""
+"""LLM task: independent verification of the explanation against the facts."""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ class VerifyOutput(BaseModel):
 
 
 class VerifyExplanation(LLMTask[VerifyInput, VerifyOutput]):
-    """Niezalezna instancja: nowa rozmowa, widzi tylko fakty i gotowy tekst."""
+    """An independent instance: a new conversation, it sees only the facts and the finished text."""
 
     name = "verify_explanation"
     prompt = "verify_explanation"
@@ -29,9 +29,9 @@ class VerifyExplanation(LLMTask[VerifyInput, VerifyOutput]):
     max_attempts = 1
 
     def render(self, inp: VerifyInput) -> str:
-        return json.dumps({"fakty": inp.facts, "uzasadnienie": inp.explanation}, ensure_ascii=False, indent=2, default=str)
+        return json.dumps({"facts": inp.facts, "explanation": inp.explanation}, ensure_ascii=False, indent=2, default=str)
 
     def validate(self, inp: VerifyInput, out: VerifyOutput) -> list[str]:
         if not out.ok and not out.issues:
-            return ["Przy ok=false wypisz problemy w issues."]
+            return ["With ok=false list the problems in issues."]
         return []

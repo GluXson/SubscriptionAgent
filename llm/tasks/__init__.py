@@ -1,1 +1,1 @@
-"""Definicje waskich zadan LLM uzywanych przez toole."""
+"""Definitions of the narrow LLM tasks used by tools."""

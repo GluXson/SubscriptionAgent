@@ -1,12 +1,12 @@
-"""Zamyka przegladarki RAZEM z procesami w tle (za zgoda uzytkownika).
+"""Closes browsers TOGETHER with their background processes (with the user's consent).
 
-Chrome ("Kontynuuj dzialanie aplikacji w tle") i Edge ("Przyspieszenie uruchamiania") dzialaja
-dalej po zamknieciu okien i potrafia trzymac blokade pliku historii.
+Chrome ("Continue running background apps") and Edge ("Startup boost") keep running
+after their windows are closed and can hold a lock on the history file.
 
-Kolejnosc: najpierw lagodnie (taskkill bez /F, SIGTERM) - przegladarka zapisuje sesje i sama konczy
-procesy. Po grace_s sekundach wymuszane jest zamkniecie TYLKO procesow wskazanych przez PID
-(z Restart Managera - dokladnie tych, ktore trzymaja plik). Przegladarki wskazane nazwa nigdy nie sa
-zabijane - jesli nadal dzialaja, trafiaja do still_running.
+Order: gently first (taskkill without /F, SIGTERM) - the browser saves its session and ends its own
+processes. After grace_s seconds a forced close is applied ONLY to processes given by PID
+(from the Restart Manager - exactly those that hold the file). Browsers given by name are never
+killed - if they keep running, they go to still_running.
 """
 
 from __future__ import annotations
@@ -20,7 +20,7 @@ from pydantic import BaseModel, Field
 from tools.scripts.running_browsers import PROCESSES, list_processes
 
 NAME = "close_browsers"
-LABEL = "Zamykanie przeglądarek"
+LABEL = "Closing browsers"
 CRITICAL = False
 
 
@@ -41,7 +41,7 @@ class Output(BaseModel):
 
 
 def commands_for(browsers: list[str] | None, system: str | None = None) -> list[list[str]]:
-    """Lagodne zamkniecie po nazwie procesu (bez /F i bez SIGKILL)."""
+    """Gentle close by process name (no /F and no SIGKILL)."""
     system = system or platform.system()
     names = sorted({proc for proc, label in PROCESSES.items() if browsers is None or label in browsers})
     if system == "Windows":
@@ -62,7 +62,7 @@ def _family(pid: int) -> list:
 
 
 def ask_pids_to_close(pids: list[int], system: str | None = None) -> dict[int, str]:
-    """Prosi procesy (z potomnymi) o zamkniecie. Zwraca pid -> nazwa dla tych, ktore istnialy."""
+    """Asks processes (with children) to close. Returns pid -> name for those that existed."""
     import psutil
 
     system = system or platform.system()
@@ -90,7 +90,7 @@ def ask_pids_to_close(pids: list[int], system: str | None = None) -> dict[int, s
 
 
 def force_pids(pids: list[int]) -> list[str]:
-    """Wymusza zamkniecie procesow (z potomnymi), ktore nie zamknely sie same."""
+    """Forces processes (with children) that did not close on their own to close."""
     import psutil
 
     forced = []
@@ -142,7 +142,7 @@ def run(inp: Input) -> Output:
         try:
             asked = ask_pids_to_close(inp.pids)
         except Exception as error:
-            out.errors.append(f"Nie udało się poprosić procesów o zamknięcie: {error}")
+            out.errors.append(f"Could not ask the processes to close: {error}")
 
     targets = set(inp.browsers) if inp.browsers else None
     deadline = time.monotonic() + inp.grace_s
@@ -162,7 +162,7 @@ def run(inp: Input) -> Output:
         try:
             out.forced = force_pids(left)
         except Exception as error:
-            out.errors.append(f"Nie udało się zamknąć procesów: {error}")
+            out.errors.append(f"Could not close the processes: {error}")
     if out.forced or asked:
         time.sleep(inp.wait_s)
 
@@ -173,5 +173,5 @@ def run(inp: Input) -> Output:
         running = _running_labels()
         out.still_running = sorted(running & set(inp.browsers)) if inp.browsers else sorted(running)
     except (OSError, subprocess.SubprocessError) as error:
-        out.errors.append(f"Nie udało się sprawdzić procesów: {error}")
+        out.errors.append(f"Could not check the processes: {error}")
     return out

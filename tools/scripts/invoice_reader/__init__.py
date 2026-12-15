@@ -1,8 +1,8 @@
-"""Odczyt subskrypcji z plikow: PDF (zawsze jako obraz), zdjecia i zrzuty ekranu (PNG, JPG, HEIC, WEBP...).
+"""Reading subscriptions from files: PDF (always as an image), photos and screenshots (PNG, JPG, HEIC, WEBP...).
 
-Sciezka glowna: plik -> obrazy (strony PDF / fragmenty dlugich zrzutow) -> model wizyjny -> pozycje.
-Gdy modelu wizyjnego nie ma, PDF z warstwa tekstowa jest czytany awaryjnie z tekstu (LLM albo reguly);
-dla zdjec nie ma sciezki awaryjnej - uzytkownik wpisuje dane recznie.
+Main path: file -> images (PDF pages / slices of long screenshots) -> vision model -> items.
+When there is no vision model, a PDF with a text layer is read as a fallback from the text (LLM or rules);
+photos have no fallback path - the user enters the data manually.
 """
 
 from __future__ import annotations
@@ -31,7 +31,7 @@ from tools.scripts.invoice_reader.images import (
 )
 
 NAME = "invoice_reader"
-LABEL = "Odczyt faktur i zdjęć"
+LABEL = "Reading invoices and photos"
 CRITICAL = False
 
 SUPPORTED = sorted(PDF_SUFFIXES | IMAGE_SUFFIXES)
@@ -61,7 +61,7 @@ def _subscription(item: ImageItem, origin: str, warnings: list[str]) -> Subscrip
     period = supported_period(item) if (item.evidence or item.period_evidence) else item.period
     if period == "unknown":
         period = "monthly"
-        warnings.append(f"{item.service}: brak informacji o okresie – przyjęto płatność miesięczną.")
+        warnings.append(f"{item.service}: no information about the period - a monthly payment was assumed.")
     return Subscription(
         name=service.name if service else item.service,
         price=Decimal(str(item.amount)).quantize(Decimal("0.01")),
@@ -71,19 +71,19 @@ def _subscription(item: ImageItem, origin: str, warnings: list[str]) -> Subscrip
         service_id=service.id if service else None,
         source="invoice",
         confidence=0.8,
-        notes=[f"Odczytane z pliku {origin}" + (f" (data {item.date})" if item.date else "") + "."],
+        notes=[f"Read from file {origin}" + (f" (data {item.date})" if item.date else "") + "."],
     )
 
 
 def _vision(images, kind: str, texts: list[str] | None = None) -> tuple[list[ImageItem], str, str]:
-    """Zwraca (pozycje bez duplikatow, typ dokumentu, zrodlo wyniku). texts: warstwa tekstowa stron PDF."""
+    """Returns (items without duplicates, document type, result source). texts: text layer of the PDF pages."""
     task = ExtractFromImage()
     items: dict[tuple[str, float], ImageItem] = {}
     doc_type, source = "", "none"
     for index, image in enumerate(images, start=1):
-        hint = f"To {kind} {index} z {len(images)}." if len(images) > 1 else ""
+        hint = f"This is {kind} {index} of {len(images)}." if len(images) > 1 else ""
         text = texts[index - 1] if texts and index <= len(texts) else ""
-        report(f"Odczytuję obraz {index}/{len(images)}…", NAME)
+        report(f"Reading image {index}/{len(images)}…", NAME)
         result = task.run(ImageInput(image_b64=to_base64(image), hint=hint, text=text))
         if result.value is None:
             if result.source == "none" and not result.attempts:
@@ -102,19 +102,19 @@ def run(inp: Input) -> Output:
     out = Output(file=path.name)
     suffix = path.suffix.lower()
     if not path.is_file():
-        out.warnings.append(f"Nie znaleziono pliku {path.name}.")
+        out.warnings.append(f"File {path.name} not found.")
         return out
     if suffix not in PDF_SUFFIXES | IMAGE_SUFFIXES:
-        out.warnings.append(f"{path.name}: nieobsługiwany format. Obsługiwane: {', '.join(SUPPORTED)}.")
+        out.warnings.append(f"{path.name}: unsupported format. Supported: {', '.join(SUPPORTED)}.")
         return out
 
     try:
         if suffix in PDF_SUFFIXES:
-            images, kind = pdf_pages(path, inp.max_pages), "strona"
+            images, kind = pdf_pages(path, inp.max_pages), "page"
         else:
             images, kind = tiles(load_image(path)), "fragment"
     except Exception as error:
-        out.warnings.append(f"{path.name}: nie udało się otworzyć pliku ({error}).")
+        out.warnings.append(f"{path.name}: could not open the file ({error}).")
         return out
     out.images = len(images)
 
@@ -124,13 +124,13 @@ def run(inp: Input) -> Output:
         out.method, out.source, out.document_type = "vision", "llm", doc_type
         out.subscriptions = [_subscription(i, path.name, out.warnings) for i in items]
         if not items:
-            out.warnings.append(f"{path.name}: nie znaleziono na obrazie płatnych subskrypcji.")
+            out.warnings.append(f"{path.name}: no paid subscriptions found in the image.")
         if suffix in PDF_SUFFIXES:
             text = pdf_text(path, inp.max_pages)
             amounts = {a.quantize(Decimal("0.01")) for a, _, _ in find_amounts(text)}
             for sub in out.subscriptions:
                 if amounts and sub.price not in amounts:
-                    out.warnings.append(f"{sub.name}: kwoty {sub.price} nie ma w tekście PDF – sprawdź ją.")
+                    out.warnings.append(f"{sub.name}: the amount {sub.price} is not in the PDF text - check it.")
         return out
 
     if suffix in PDF_SUFFIXES:
@@ -139,19 +139,19 @@ def run(inp: Input) -> Output:
             result = ExtractInvoiceText().run(InvoiceInput(text=text))
             if result.value is not None:
                 out.method, out.source = "text", result.source
-                item = ImageItem(service=result.value.service or "Nieznana usługa", amount=result.value.amount,
+                item = ImageItem(service=result.value.service or "Unknown service", amount=result.value.amount,
                                  currency=result.value.currency, period=result.value.period, date=result.value.date)
                 out.subscriptions = [_subscription(item, path.name, out.warnings)]
                 out.warnings.append(
-                    "Model nie potwierdził kwot na obrazie – PDF odczytany z warstwy tekstowej. Sprawdź dane."
+                    "The model did not confirm the amounts in the image - the PDF was read from the text layer. Check the data."
                     if source == "unverified" else
-                    "Brak modelu wizyjnego – PDF odczytany awaryjnie z warstwy tekstowej. Sprawdź dane.")
+                    "No vision model - the PDF was read from the text layer as a fallback. Check the data.")
                 if not result.value.service:
-                    out.warnings.append("Nie rozpoznano nazwy usługi – uzupełnij ją na liście.")
+                    out.warnings.append("The service name was not recognised - fill it in on the list.")
                 return out
     if source == "unverified":
-        out.warnings.append(f"{path.name}: nie udało się pewnie odczytać kwot z obrazu – dodaj tę subskrypcję ręcznie.")
+        out.warnings.append(f"{path.name}: could not read the amounts from the image reliably - add this subscription manually.")
         return out
-    out.warnings.append(f"{path.name}: do odczytu obrazu potrzebny jest model wizyjny (llm.vision_model) – "
-                        "dodaj tę subskrypcję ręcznie.")
+    out.warnings.append(f"{path.name}: reading images requires a vision model (llm.vision_model) - "
+                        "add this subscription manually.")
     return out

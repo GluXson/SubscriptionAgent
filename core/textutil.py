@@ -1,4 +1,4 @@
-"""Deterministyczne pomocniki do tekstu: kwoty, liczby, dopasowanie nazw."""
+"""Deterministic text helpers: amounts, numbers, name matching."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ import re
 import unicodedata
 from decimal import Decimal, InvalidOperation
 
-CURRENCY = r"zł|zl|pln|złotych|zlotych|eur|euro|€|usd|\$|us\$|gbp|£"
+CURRENCY = r"zł|zl|pln|eur|euro|€|usd|\$|us\$|gbp|£"
 NUMBER = (r"\d{1,3}(?:[  .]\d{3})+,\d{1,2}"
           r"|\d{1,3}(?:[ ,]\d{3})+\.\d{1,2}"
           r"|\d{1,3}(?:[  ]\d{3})+(?![.,]?\d)"
@@ -18,14 +18,14 @@ AMOUNT_RE = re.compile(
 NUMBER_RE = re.compile(r"(?<![\w.,])(?:" + NUMBER + r")(?![\d])")
 
 CURRENCIES = {
-    "zł": "PLN", "zl": "PLN", "pln": "PLN", "złotych": "PLN", "zlotych": "PLN",
+    "zł": "PLN", "zl": "PLN", "pln": "PLN",
     "eur": "EUR", "euro": "EUR", "€": "EUR", "usd": "USD", "$": "USD", "us$": "USD", "gbp": "GBP", "£": "GBP",
 }
 
 
 def fold(text: str) -> str:
-    """Male litery bez polskich znakow - do porownan."""
-    text = text.replace("ł", "l").replace("Ł", "L")
+    """Lower case without diacritics - for comparisons."""
+    text = text.replace("\u0142", "l").replace("\u0141", "L")  # l with stroke has no NFKD decomposition
     normalized = unicodedata.normalize("NFKD", text)
     return "".join(c for c in normalized if not unicodedata.combining(c)).casefold()
 
@@ -46,7 +46,7 @@ def to_decimal(raw: str) -> Decimal | None:
 
 
 def find_amounts(text: str, require_currency: bool = False) -> list[tuple[Decimal, str | None, int]]:
-    """Zwraca (kwota, waluta|None, pozycja) dla kazdej kwoty w tekscie (waluta przed albo po kwocie)."""
+    """Returns (amount, currency|None, position) for every amount in the text (currency before or after the amount)."""
     found = []
     for match in AMOUNT_RE.finditer(text):
         symbol = (match.group("pre") or match.group("post") or "").lower()
@@ -73,7 +73,7 @@ def mentions(text: str, name: str) -> bool:
 
 
 def match_name(name: str, candidates: list[str]) -> str | None:
-    """Dopasowuje nazwe do istniejacej: dokladnie, potem 'zawiera' w obie strony."""
+    """Matches a name to an existing one: exactly, then 'contains' in both directions."""
     wanted = fold(name).strip()
     if not wanted:
         return None

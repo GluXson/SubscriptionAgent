@@ -1,11 +1,11 @@
-"""Ikona okna i paska zadan na Windows.
+"""Window and taskbar icon on Windows.
 
-Okno natywne (pywebview) dziala w osobnym procesie, ktory NiceGUI uruchamia metoda "spawn" - ten
-proces wykonuje main.py jako modul `__mp_main__`. Tam (w tym samym procesie co okno):
-1. ustawiamy AppUserModelID - wspolny z launcherem, wiec okienko startowe i aplikacja maja jeden
-   przycisk na pasku zadan z ikona swinki (a nie ikone Pythona albo pusta),
-2. po pokazaniu okna nadajemy mu ikony w dokladnych rozmiarach: mala (pasek tytulu) i duza (pasek zadan,
-   Alt+Tab). NiceGUI wczytuje ikone bez podania rozmiaru, co daje rozmyta albo pusta ikone.
+The native window (pywebview) runs in a separate process that NiceGUI starts with the "spawn" method - that
+process executes main.py as the `__mp_main__` module. There (in the same process as the window):
+1. we set the AppUserModelID - shared with the launcher, so the start window and the app have one
+   taskbar button with the piggy-bank icon (not the Python icon or an empty one),
+2. after the window shows we give it icons in exact sizes: small (title bar) and large (taskbar,
+   Alt+Tab). NiceGUI loads the icon without a size, which gives a blurry or empty icon.
 """
 
 from __future__ import annotations
@@ -36,7 +36,7 @@ def set_app_id() -> None:
 
 
 def _process_windows() -> list[int]:
-    """Widoczne okna glowne nalezace do tego procesu."""
+    """Visible top-level windows belonging to this process."""
     import ctypes
     from ctypes import wintypes
 
@@ -86,8 +86,8 @@ def apply_icon(hwnd: int, icon: Path = ICON) -> bool:
 
 
 def fix_window_icon_in_this_process(timeout_s: float = 60.0) -> None:
-    """Dla procesu okna: AppUserModelID od razu, ikony po pojawieniu sie okna (kilka razy, bo NiceGUI
-    ustawia wlasna ikone w zdarzeniu 'shown' - nasza ma byc ostatnia)."""
+    """For the window process: AppUserModelID right away, icons after the window appears (several times, because NiceGUI
+    sets its own icon in the 'shown' event - ours must be the last)."""
     if sys.platform != "win32" or not ICON.is_file():
         return
     set_app_id()

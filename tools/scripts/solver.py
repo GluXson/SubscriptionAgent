@@ -1,15 +1,15 @@
-"""Decyzja: co usunac, co zostawic - zawsze dwa warianty, deterministycznie (bez modelu).
+"""Decision: what to remove, what to keep - always two variants, deterministic (no model).
 
-1. Uslugi, ktore sie dubluja (grupy od modelu, np. Netflix / HBO Max / Disney+): zostaje najlepsza
-   z grupy - oznaczona "Zostaw", a inaczej ta z najwyzszym wynikiem zachowania (wartosc do ceny,
-   potem uzywanie). Reszta grupy to kandydaci do rezygnacji.
-2. Pozostale uslugi oceniane osobno: wynik zachowania ponizej progu -> rezygnacja.
-3. Wariant "Zrownowazony": prog z preferencji (suwak "jak smialo ciac"); dublujace sie usuwane,
-   gdy suwak "dublujace sie" nie jest na "niekoniecznie".
-   Wariant "Oszczedniejszy": prog wyzszy o 0,15 i zawsze bez dublujacych sie; gdy wyszedlby taki sam,
-   dochodzi nastepna najslabsza usluga.
-Uslugi chronione (Zostaw, kara przy "bez kar", brak kwoty) nigdy nie trafiaja do rezygnacji.
-Brak danych o uzywaniu nie powoduje rezygnacji - wynik jest wtedy liczony z wartosci do ceny.
+1. Services that overlap (groups from the model, e.g. Netflix / HBO Max / Disney+): the best one of the group
+   stays - the one marked "Keep", otherwise the one with the highest keep score (value for money,
+   then usage). The rest of the group are cancellation candidates.
+2. Other services are scored individually: keep score below the threshold -> cancel.
+3. "Balanced" variant: threshold from the preferences ("how boldly to cut" slider); overlapping ones are removed
+   when the "overlapping" slider is not set to "not necessarily".
+   "Thriftier" variant: threshold higher by 0.15 and always without overlaps; if it would come out the same,
+   the next weakest service is added.
+Protected services (Keep, penalty with "no penalties", no amount) are never cancelled.
+Missing usage data does not cause cancellation - the score is then computed from value for money.
 """
 
 from __future__ import annotations
@@ -23,10 +23,10 @@ from tools.scripts.scoring import pln_monthly
 from tools.scripts.service_overlaps import Group, find
 
 NAME = "solver"
-LABEL = "Wybór: co usunąć, co zostawić"
+LABEL = "Choice: what to remove, what to keep"
 CRITICAL = True
 
-TITLES: dict[Strategy, str] = {"balanced": "Zrównoważony", "thrifty": "Oszczędniejszy"}
+TITLES: dict[Strategy, str] = {"balanced": "Balanced", "thrifty": "Thriftier"}
 STEP = 0.15
 
 
@@ -44,23 +44,23 @@ def _usage_text(item: ScoredSubscription) -> str:
     usage = item.subscription.usage
     if item.components.get("known_usage") and usage is not None:
         if usage.active_days_90 is not None:
-            return f"używana {usage.active_days_90} dni w ostatnich 90"
+            return f"used {usage.active_days_90} days in the last 90"
         if usage.days_since_last_use is not None:
-            return f"ostatnio używana {usage.days_since_last_use} dni temu"
+            return f"last used {usage.days_since_last_use} days ago"
     return ""
 
 
 def _facts(item: ScoredSubscription) -> str:
     bits = []
     if item.value is not None:
-        bits.append(f"wartość do ceny {item.value}/5")
+        bits.append(f"value for money {item.value}/5")
     if text := _usage_text(item):
         bits.append(text)
     return ", ".join(bits)
 
 
 def _winners(items: dict[str, ScoredSubscription], groups: list[Group]) -> tuple[dict, dict, list[OverlapGroup]]:
-    """winner_of[nazwa] = (zwyciezca, potrzeba, czlonkowie) dla przegranych; wins[nazwa] = (potrzeba, inni)."""
+    """winner_of[name] = (winner, need, members) for the losers; wins[name] = (need, others)."""
     lost: dict[str, tuple[str, str]] = {}
     wins: dict[str, tuple[str, list[str]]] = {}
     described: list[OverlapGroup] = []
@@ -78,7 +78,7 @@ def _winners(items: dict[str, ScoredSubscription], groups: list[Group]) -> tuple
         for other in others:
             lost[other] = (name, group.need)
         described.append(OverlapGroup(need=group.need, kept=[name], cancelled=others,
-                                      reason=f"{name} daje najwięcej za swoją cenę",
+                                      reason=f"{name} gives the most for its price",
                                       stats={m.subscription.name: _facts(m) for m in members}))
     return lost, wins, described
 
@@ -89,30 +89,30 @@ def _keep_reason(item: ScoredSubscription, wins: dict, threshold: float) -> str:
         return item.reasons[0]
     if name in wins:
         need, others = wins[name]
-        return f"Najlepsza z usług do: {need} (zamiast {', '.join(others)})" + (f" – {_facts(item)}" if _facts(item) else "")
+        return f"Best of the services for: {need} (instead of {', '.join(others)})" + (f" – {_facts(item)}" if _facts(item) else "")
     if not item.components.get("known_value") and not item.components.get("known_usage"):
-        return "Brak danych, które przemawiałyby za rezygnacją."
+        return "No data that would argue for cancelling."
     facts = _facts(item)
     if item.keep_score < threshold + STEP:
-        return "Na granicy – w tym wariancie zostaje" + (f": {facts}." if facts else ".")
+        return "Borderline - stays in this variant" + (f": {facts}." if facts else ".")
     if item.value_reason and item.value is not None and item.value >= 3:
         return item.value_reason
-    return "Warto zostawić" + (f": {facts}." if facts else ".")
+    return "Worth keeping" + (f": {facts}." if facts else ".")
 
 
 def _cancel_reason(item: ScoredSubscription, lost: dict, filler: set[str]) -> str:
     name = item.subscription.name
     if name in lost:
         winner, need = lost[name]
-        return f"Dubluje się z {winner} ({need}) – {winner} daje więcej za swoją cenę."
+        return f"Overlaps with {winner} ({need}) - {winner} gives more for its price."
     facts = _facts(item)
     if name in filler:
-        return "Najmniej potrzebna z pozostałych – w oszczędniejszym wariancie odpada" + (f" ({facts})." if facts else ".")
+        return "Least needed of the rest - dropped in the thriftier variant" + (f" ({facts})." if facts else ".")
     if item.components.get("known_usage") and item.components["usage"] < 0.3:
-        return "Mało używana" + (f": {facts}." if facts else ".")
+        return "Rarely used" + (f": {facts}." if facts else ".")
     if item.value is not None and item.value <= 2:
-        return item.value_reason or f"Mało za swoją cenę: wartość do ceny {item.value}/5."
-    return "Słabszy wynik niż pozostałe usługi" + (f": {facts}." if facts else ".")
+        return item.value_reason or f"Little for its price: value for money {item.value}/5."
+    return "Weaker score than the other services" + (f": {facts}." if facts else ".")
 
 
 def _selection(strategy: Strategy, cancel: set[str], items: list[ScoredSubscription], lost: dict, wins: dict,
@@ -128,7 +128,7 @@ def _selection(strategy: Strategy, cancel: set[str], items: list[ScoredSubscript
                   for i in sorted(kept, key=lambda i: -i.keep_score)]
     extra = list(notes)
     if any(i.subscription.currency != "PLN" for i in chosen):
-        extra.append("Oszczędność obejmuje kwoty w innych walutach przeliczone orientacyjnie.")
+        extra.append("The savings include amounts in other currencies converted approximately.")
     return Selection(
         strategy=strategy, title=TITLES[strategy],
         cancel=[d.name for d in decisions if d.action == "cancel"],
@@ -151,8 +151,8 @@ def run(inp: Input) -> Output:
 
     notes = []
     if not assessed:
-        notes.append("Bez modelu językowego nie oceniam wartości usług ani tego, które się dublują – "
-                     "decyzja opiera się na używaniu i cenie.")
+        notes.append("Without the language model I don't judge the value of services or which ones overlap - "
+                     "the decision is based on usage and price.")
     eligible = [i for i in items if i.eligible]
     losers = {i.subscription.name for i in eligible if i.subscription.name in lost}
     singles = [i for i in eligible if i.subscription.name not in wins and i.subscription.name not in lost]
@@ -172,7 +172,7 @@ def run(inp: Input) -> Output:
             thrifty = thrifty | filler
     thrifty_notes = list(notes)
     if thrifty == balanced:
-        thrifty_notes.append("Nie ma już nic, z czego można by rozsądnie zrezygnować – oba warianty są takie same.")
+        thrifty_notes.append("There is nothing left that could sensibly be cancelled - both variants are the same.")
 
     return Output(selections=[
         _selection("balanced", balanced, items, lost, wins, described, notes, threshold),

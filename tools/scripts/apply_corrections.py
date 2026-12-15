@@ -1,8 +1,8 @@
-"""Poprawki uzytkownika do zestawienia.
+"""User corrections to the summary.
 
-Z modelem: model rozumie cala wiadomosc (takze kilka zmian naraz), a reguly ja uzupelniaja -
-zmiana znaleziona przez reguly, ktorej model nie zwrocil, jest dodawana. Bez modelu: same reguly.
-Model nie moze podac kwoty ani okresu, ktorych nie ma w wiadomosci (walidacja w ParseCorrections).
+With the model: the model understands the whole message (also several changes at once), and rules complement it -
+a change found by the rules that the model did not return is added. Without the model: rules only.
+The model may not give an amount or period that is not in the message (validation in ParseCorrections).
 """
 
 from __future__ import annotations
@@ -19,11 +19,11 @@ from core.textutil import find_amounts, fold, match_name
 from llm.tasks.parse_corrections import CorrectionsInput, ParseCorrections
 
 NAME = "apply_corrections"
-LABEL = "Wprowadzanie poprawek"
+LABEL = "Applying corrections"
 CRITICAL = True
 
-REMOVE_RE = re.compile(r"^(?:usun|wykresl|skasuj|nie mam|nie place za|nie placisz za|bez)\s+(?P<name>.+)$")
-ADD_RE = re.compile(r"^(?:dodaj|mam tez|mam jeszcze|place tez za)\s+(?P<rest>.+)$")
+REMOVE_RE = re.compile(r"^(?:remove|delete|drop|cancel|i don't have|i dont have|i no longer pay for|no more|without)\s+(?P<name>.+)$")
+ADD_RE = re.compile(r"^(?:add|i also have|i also pay for|also)\s+(?P<rest>.+)$")
 
 
 class Change(BaseModel):
@@ -48,16 +48,16 @@ class Output(BaseModel):
 
 
 def _period(clause: str) -> Period | None:
-    if re.search(r"(rocz|/rok|na rok|za rok|\brok\b)", clause):
+    if re.search(r"(yearly|annual|per year|a year|/\s*y(ea)?r\b|\byear\b)", clause):
         return "yearly"
-    if re.search(r"(miesi|/mies)", clause):
+    if re.search(r"(monthly|per month|a month|/\s*mo(nth)?\b|\bmonth\b)", clause):
         return "monthly"
     return None
 
 
 def parse_rules(text: str, names: list[str]) -> list[Change]:
     changes: list[Change] = []
-    for raw in re.split(r"[;\n]+|[.,](?=\s|$)|\s+(?:oraz|a także|a takze)\s+", text):
+    for raw in re.split(r"[;\n]+|[.,](?=\s|$)|\s+(?:and|as well as|plus)\s+", text):
         clause = fold(raw).strip()
         if not clause:
             continue
@@ -72,7 +72,7 @@ def parse_rules(text: str, names: list[str]) -> list[Change]:
         if match := ADD_RE.match(clause):
             rest = match.group("rest")
             if amounts:
-                label = re.split(r"\s+(?:za\s+)?\d", rest, maxsplit=1)[0].strip()
+                label = re.split(r"\s+(?:for\s+|at\s+)?\d", rest, maxsplit=1)[0].strip()
                 if label and not match_name(label, names):
                     service = find_by_name(label)
                     changes.append(Change(
@@ -119,7 +119,7 @@ def apply(subscriptions: list[Subscription], changes: list[Change]) -> list[Subs
 
 
 def merge(primary: list[Change], extra: list[Change]) -> list[Change]:
-    """Zmiany modelu + brakujace z regul; puste pola zmiany modelu uzupelnia ta sama zmiana z regul."""
+    """Model changes + missing ones from the rules; empty fields of a model change are filled from the same rule change."""
     result = [c.model_copy() for c in primary]
     for change in extra:
         same = next((c for c in result if c.action == change.action and fold(c.name) == fold(change.name)), None)
@@ -153,5 +153,5 @@ def run(inp: Input) -> Output:
     out = Output(subscriptions=apply(inp.subscriptions, changes), changes=changes,
                  understood=bool(changes), source=source)
     if not changes:
-        out.warnings.append("Nie zrozumiałem poprawki. Napisz np. „Netflix kosztuje 33 zł” albo „usuń Disney+”.")
+        out.warnings.append("I didn't understand the correction. Write e.g. \"Netflix costs 33 PLN\" or \"remove Disney+\".")
     return out

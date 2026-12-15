@@ -1,9 +1,9 @@
-"""Suwaki zawsze po celu: model wybiera 1-5 wskaznikow z katalogu (choose_indicators), Python pilnuje sensu.
+"""Sliders always come after the goal: the model picks 1-5 indicators from the catalog (choose_indicators), Python checks they make sense.
 
-Wskaznik trafia na liste dostepnych tylko wtedy, gdy ma znaczenie dla danych uzytkownika: bez danych
-o uzywaniu nie pytamy o uzywanie, bez dublujacych sie uslug - o dublowanie, bez umow z kara - o kary.
-Bez modelu albo po nieudanej walidacji wybor robia reguly (kolejnosc PRIORITY). Ustawienie poczatkowe
-suwaka: z celu (parse_preferences) albo od modelu.
+An indicator is offered only when it matters for the user's data: without usage data
+we do not ask about usage, without overlapping services - about overlaps, without contracts with a penalty - about penalties.
+Without the model or after failed validation the choice is made by rules (PRIORITY order). Initial slider
+position: from the goal (parse_preferences) or from the model.
 """
 
 from __future__ import annotations
@@ -17,23 +17,23 @@ from core.models import Preferences, Subscription
 from llm.tasks.choose_indicators import ChooseIndicators, IndicatorsInput
 
 NAME = "preference_questions"
-LABEL = "Dobór wskaźników (suwaki)"
+LABEL = "Choosing indicators (sliders)"
 CRITICAL = True
 USES_LLM = True
 
 INDICATORS = {
-    "value": ("Czy decydować przede wszystkim po tym, ile usługa daje za swoją cenę?",
-              "Wysoko: liczy się wartość do ceny bardziej niż to, jak często z niej korzystasz."),
-    "duplicates": ("Czy pozbyć się usług, które się dublują?",
-                   "Wysoko: z usług do tego samego (np. seriali) zostaje tylko najlepsza."),
-    "usage": ("Czy rezygnować z usług, z których mało korzystasz?",
-              "Wysoko: rzadko używane usługi szybciej trafią do rezygnacji."),
-    "aggressiveness": ("Jak śmiało ciąć?",
-                       "Wysoko: więcej usług trafi do rezygnacji; nisko: tylko to, co oczywiste."),
-    "penalty": ("Czy unikać rezygnacji, za które grozi kara lub utrata opłaconego okresu?",
-                "Wysoko: umowy z karą zostają."),
-    "price": ("Czy najdroższe usługi mają być pierwsze do przeglądu?",
-              "Wysoko: cena waży więcej przy decyzji."),
+    "value": ("Should decisions be based mainly on how much a service gives for its price?",
+              "High: value for money counts more than how often you use it."),
+    "duplicates": ("Should overlapping services be removed?",
+                   "High: of the services for the same thing (e.g. series) only the best one stays."),
+    "usage": ("Should services you rarely use be cancelled?",
+              "High: rarely used services are cancelled sooner."),
+    "aggressiveness": ("How boldly to cut?",
+                       "High: more services are cancelled; low: only the obvious ones."),
+    "penalty": ("Should cancellations that carry a penalty or loss of a paid period be avoided?",
+                "High: contracts with a penalty stay."),
+    "price": ("Should the most expensive services be reviewed first?",
+              "High: price weighs more in the decision."),
 }
 PRIORITY = ("value", "duplicates", "aggressiveness", "usage", "penalty", "price")
 
@@ -68,19 +68,19 @@ def available(subs: list[Subscription]) -> tuple[dict[str, str], dict[str, str],
     priced = [s for s in subs if s.price]
     checks = {
         "value": (True, ""),
-        "duplicates": (bool(overlaps.groups), "żadne usługi się nie dublują"),
-        "usage": (bool(with_usage), "brak danych o używaniu"),
+        "duplicates": (bool(overlaps.groups), "no services overlap"),
+        "usage": (bool(with_usage), "no usage data"),
         "aggressiveness": (True, ""),
-        "penalty": (bool(commitments), "brak umów z zobowiązaniem"),
-        "price": (len(priced) >= 2, "za mało usług z kwotą"),
+        "penalty": (bool(commitments), "no contracts with a commitment"),
+        "price": (len(priced) >= 2, "too few services with an amount"),
     }
     ok = {k: INDICATORS[k][0] for k in PRIORITY if checks[k][0]}
     skipped = {k: checks[k][1] for k in PRIORITY if not checks[k][0]}
     data = {
-        "uslugi": len(subs),
-        "dane_o_uzywaniu": f"{len(with_usage)} z {len(subs)}",
+        "services": len(subs),
+        "usage_data": f"{len(with_usage)} z {len(subs)}",
         "dubluja_sie": [f"{g.need}: {', '.join(g.members)}" for g in overlaps.groups],
-        "umowy_z_zobowiazaniem": commitments,
+        "contracts_with_commitment": commitments,
     }
     return ok, skipped, data
 

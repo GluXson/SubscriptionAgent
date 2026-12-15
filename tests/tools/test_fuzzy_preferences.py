@@ -1,4 +1,4 @@
-"""Testy fuzzy_preferences: obojetne nic nie zmienia, smialosc przesuwa prog, lagodne mnozniki, dublowanie, kary."""
+"""fuzzy_preferences tests: neutral changes nothing, boldness moves the threshold, gentle multipliers, overlaps, penalties."""
 
 from core.models import Preferences
 from core.registry import tools

@@ -1,13 +1,13 @@
-"""Test uzytkowy calego przebiegu (od zgody na historie do wyniku).
+"""Usability test of the whole flow (from consent to history to the result).
 
-Na razie pusty. Docelowo: podmieniony `chat` odpowiadajacy ze skryptu + FakeLLM,
-uruchomienie `main.pipeline(...)` i sprawdzenie koncowych wariantow.
-Nie jest uruchamiany przy starcie aplikacji (selfcheck obejmuje tylko tests/tools).
+Empty for now. Target: a substituted `chat` answering from a script + FakeLLM,
+running `main.pipeline(...)` and checking the final variants.
+It is not run at application start (the selfcheck covers only tests/tools).
 """
 
 import pytest
 
 
-@pytest.mark.skip(reason="Test uzytkowy - do uzupelnienia.")
+@pytest.mark.skip(reason="Usability test - to be completed.")
 def test_full_flow():
     pass

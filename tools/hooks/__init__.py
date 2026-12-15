@@ -1,8 +1,8 @@
-"""Hooki wywolywane wokol kazdego toola (kolejnosc ma znaczenie).
+"""Hooks called around every tool (order matters).
 
-BEFORE   -> przed run(): postep, walidacja wejscia, odczyt cache
-AFTER    -> po run():    walidacja wyjscia, zapis cache, anonimizacja, log, postep
-ON_ERROR -> po bledzie:  anonimizacja, log bledu, postep
+BEFORE   -> before run(): progress, input validation, cache read
+AFTER    -> after run():  output validation, cache write, anonymisation, log, progress
+ON_ERROR -> after error:  anonymisation, error log, progress
 """
 
 from tools.hooks import cache, progress, redact, trace, validate

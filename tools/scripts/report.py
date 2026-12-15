@@ -1,4 +1,4 @@
-"""Zestawienie subskrypcji: koszt miesieczny, roczny i ostatnie uzycie."""
+"""Subscription summary: monthly and yearly cost and last use."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from pydantic import BaseModel
 from core.models import Report, ReportRow, Subscription, money
 
 NAME = "report"
-LABEL = "Przygotowanie zestawienia"
+LABEL = "Preparing the summary"
 CRITICAL = True
 
 
@@ -43,10 +43,10 @@ def run(inp: Input) -> Report:
             total_monthly += sub.monthly_price
             total_yearly += sub.yearly_price
         else:
-            notes.append(f"{sub.name}: cena w {sub.currency} – nie wliczona do sumy w PLN.")
+            notes.append(f"{sub.name}: price in {sub.currency} - not included in the PLN total.")
     if any(row.last_used is None for row in rows):
-        notes.append("Brak daty ostatniego użycia oznacza, że usługa nie wystąpiła w historii przeglądarki.")
+        notes.append("No last-use date means the service did not appear in the browser history.")
     if missing:
-        notes.append("Uzupełnij kwotę dla: " + ", ".join(missing) + ".")
+        notes.append("Fill in the amount for: " + ", ".join(missing) + ".")
     return Report(rows=rows, total_monthly=money(total_monthly), total_yearly=money(total_yearly),
                   missing_prices=missing, notes=notes)

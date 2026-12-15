@@ -1,14 +1,14 @@
-"""Dwa kafelki z gotowym celem pod pytaniem "Co chcesz osiagnac?" - bez kwot.
+"""Two tiles with a ready-made goal under the question "What do you want to achieve?" - no amounts.
 
-1. Python zbiera obserwacje (hints) z danych:
-   - overlap  - uslugi, ktore sie dubluja (ocena modelu, np. kilka serwisow z serialami),
-   - unused   - uslugi nieuzywane od 60+ dni (tylko gdy sa dane o uzywaniu),
-   - value    - uslugi, ktore wedlug modelu daja malo za swoja cene,
-   - tidy     - zawsze: rozsadne porzadki bez rewolucji,
-   - bold     - zawsze: smiale ciecie.
-2. Model (suggest_goals) nazywa dwie z nich i formuluje cel; walidacja pilnuje, zeby nie bylo kwot.
-3. Bez modelu albo po nieudanej walidacji - kafelki z szablonu.
-Klikniety kafelek trafia do parse_preferences jak zwykla odpowiedz i ustawia poczatkowe suwaki.
+1. Python collects observations (hints) from the data:
+   - overlap  - services that overlap (model judgement, e.g. several series platforms),
+   - unused   - services unused for 60+ days (only when usage data exists),
+   - value    - services that, according to the model, give little for their price,
+   - tidy     - always: a sensible clean-up without a revolution,
+   - bold     - always: a bold cut.
+2. The model (suggest_goals) names two of them and phrases the goal; validation ensures there are no amounts.
+3. Without the model or after failed validation - template tiles.
+A clicked tile goes to parse_preferences like a normal answer and sets the initial sliders.
 """
 
 from __future__ import annotations
@@ -21,7 +21,7 @@ from core.models import Subscription
 from llm.tasks.suggest_goals import GoalsInput, GoalTile, SuggestGoals
 
 NAME = "goal_suggestions"
-LABEL = "Propozycje celu"
+LABEL = "Goal suggestions"
 CRITICAL = False
 USES_LLM = True
 
@@ -54,40 +54,40 @@ def build_hints(subs: list[Subscription]) -> list[Hint]:
     if overlaps.groups:
         needs = [g.need for g in overlaps.groups]
         hints.append(Hint(kind="overlap", needs=needs, services=[m for g in overlaps.groups for m in g.members],
-                          description="Usługi, które się dublują: " + "; ".join(
+                          description="Services that overlap: " + "; ".join(
                               f"{g.need} ({', '.join(g.members)})" for g in overlaps.groups) + "."))
     unused = [s.name for s in subs if not s.keep and s.usage and s.usage.days_since_last_use is not None
               and s.usage.days_since_last_use >= UNUSED_DAYS]
     if unused:
-        hints.append(Hint(kind="unused", services=unused, description="Usługi nieużywane od ponad dwóch miesięcy."))
+        hints.append(Hint(kind="unused", services=unused, description="Services unused for more than two months."))
     weak = [name for name, value in overlaps.value.items() if value <= 2
             and not next((s.keep for s in subs if s.name == name), False)]
     if weak:
-        hints.append(Hint(kind="value", services=weak, description="Usługi, które dają mało za swoją cenę."))
-    hints.append(Hint(kind="tidy", description="Rozsądne porządki – tylko to, co oczywiste."))
-    hints.append(Hint(kind="bold", description="Śmiałe cięcie – zostaje tylko to, co naprawdę się opłaca."))
+        hints.append(Hint(kind="value", services=weak, description="Services that give little for their price."))
+    hints.append(Hint(kind="tidy", description="Sensible clean-up - only the obvious."))
+    hints.append(Hint(kind="bold", description="Bold cut - keep only what is really worth it."))
     return hints
 
 
 def template_tile(hint: Hint) -> GoalTile:
     if hint.kind == "overlap":
         if len(hint.needs) == 1:
-            return GoalTile(title=f"Jedna platforma: {hint.needs[0]}",
-                            goal=f"Chcę zostawić jedną platformę ({hint.needs[0]}) – tę, która daje najwięcej "
-                                 "za swoją cenę.")
-        return GoalTile(title="Bez dublujących się usług",
-                        goal=f"Chcę zostawić po jednej z usług, które się dublują ({', '.join(hint.needs)}) – "
-                             "tę, która daje najwięcej za swoją cenę.")
+            return GoalTile(title=f"One platform: {hint.needs[0]}",
+                            goal=f"I want to keep one platform ({hint.needs[0]}) - the one that gives the most "
+                                 "for its price.")
+        return GoalTile(title="No overlapping services",
+                        goal=f"I want to keep one of each group of overlapping services ({', '.join(hint.needs)}) - "
+                             "the one that gives the most for its price.")
     if hint.kind == "unused":
-        return GoalTile(title="Bez nieużywanych usług",
-                        goal="Chcę zrezygnować z usług, z których nie korzystam.")
+        return GoalTile(title="No unused services",
+                        goal="I want to cancel the services I don't use.")
     if hint.kind == "value":
-        return GoalTile(title="Tylko to, co się opłaca",
-                        goal="Chcę zostawić tylko usługi, które dają dużo za swoją cenę.")
+        return GoalTile(title="Only what is worth it",
+                        goal="I want to keep only the services that give a lot for their price.")
     if hint.kind == "bold":
-        return GoalTile(title="Tnij śmiało", goal="Tnij śmiało – zostaw tylko to, co naprawdę się opłaca.")
-    return GoalTile(title="Porządki bez rewolucji",
-                    goal="Chcę uporządkować subskrypcje ostrożnie – jak najmniej zmian, tylko to, co oczywiste.")
+        return GoalTile(title="Cut boldly", goal="Cut boldly - keep only what is really worth it.")
+    return GoalTile(title="Clean-up without a revolution",
+                    goal="I want to tidy up my subscriptions carefully - as few changes as possible, only the obvious.")
 
 
 def facts_for(subs: list[Subscription], hints: list[Hint]) -> dict:
@@ -95,7 +95,7 @@ def facts_for(subs: list[Subscription], hints: list[Hint]) -> dict:
 
     overlaps = find(subs)
     return {
-        "subscriptions": [{"name": s.name, "co_daje": overlaps.does.get(s.name, ""), "zostaw": s.keep} for s in subs],
+        "subscriptions": [{"name": s.name, "provides": overlaps.does.get(s.name, ""), "keep": s.keep} for s in subs],
         "hints": [{"kind": h.kind, "opis": h.description, "services": h.services} for h in hints],
     }
 

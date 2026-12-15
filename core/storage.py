@@ -1,4 +1,4 @@
-"""Zapis danych uzytkownika w data/ (SQLite + pliki). Toole nie pisza do data/ - robi to main."""
+"""Storing user data in data/ (SQLite + files). Tools do not write to data/ - main does."""
 
 from __future__ import annotations
 
@@ -62,7 +62,7 @@ class Storage:
         return session_id
 
     def checkpoint(self, session_id: str, stage: str, payload: Any) -> None:
-        """Zapisuje stan po etapie - podstawa pod wznawianie przerwanej sesji."""
+        """Saves the state after a stage - the basis for resuming an interrupted session."""
         with self._connect() as conn:
             conn.execute("INSERT INTO checkpoints VALUES (?, ?, ?, ?)",
                          (session_id, stage, _now(), _to_json(payload)))
@@ -84,7 +84,7 @@ class Storage:
     def save_upload(self, filename: str, content: bytes, kind: str = "invoices") -> Path:
         folder = paths.data / kind
         folder.mkdir(parents=True, exist_ok=True)
-        safe = re.sub(r"[^\w.\- ]", "_", Path(filename).name)[:100] or "plik"
+        safe = re.sub(r"[^\w.\- ]", "_", Path(filename).name)[:100] or "file"
         target = folder / f"{datetime.now():%Y%m%d_%H%M%S}_{safe}"
         target.write_bytes(content)
         return target

@@ -1,1 +1,1 @@
-"""Obsluga modelu jezykowego: runtime (Ollama), klient, zadania i prompty."""
+"""Language model support: runtime (Ollama), client, tasks and prompts."""

@@ -1,4 +1,4 @@
-"""Zadanie LLM: uzasadnienie wyniku analizy; liczby i nazwy tylko z faktow, szablon jako plan awaryjny."""
+"""LLM task: explanation of the analysis result; numbers and names only from facts, template as a fallback."""
 
 from __future__ import annotations
 
@@ -20,20 +20,20 @@ def allowed_numbers(facts: dict) -> set[Decimal]:
     return allowed | {Decimal(i) for i in range(13)}
 
 
-def _zl(value) -> str:
-    return f"{Decimal(str(value)):,.2f} zł".replace(",", " ").replace(".", ",")
+def _pln(value) -> str:
+    return f"{Decimal(str(value)):,.2f} PLN"
 
 
 def template_explanation(facts: dict) -> str:
-    """Uzasadnienie budowane bez modelu (Markdown) - zawsze zgodne z faktami."""
+    """Explanation built without the model (Markdown) - always consistent with the facts."""
     cancel, keep = facts.get("cancel", []), facts.get("keep", [])
     if not cancel:
-        return "W tym wariancie wszystko zostaje – żadna usługa nie wypada wyraźnie słabo za swoją cenę."
+        return "In this variant everything stays - no service is clearly weak for its price."
     names = ", ".join(f"**{c['name']}**" for c in cancel)
-    text = f"Proponuję zrezygnować z: {names}. "
-    text += f"Oszczędzasz **{_zl(facts['monthly_savings'])} miesięcznie** ({_zl(facts['yearly_savings'])} rocznie)."
+    text = f"I suggest cancelling: {names}. "
+    text += f"You save **{_pln(facts['monthly_savings'])} per month** ({_pln(facts['yearly_savings'])} per year)."
     if keep:
-        text += " Pozostałe usługi zostają – dają więcej za swoją cenę."
+        text += " The other services stay - they give more for their price."
     return text
 
 
@@ -49,14 +49,14 @@ class ExplainResult(LLMTask[ExplainInput, str]):
     def validate(self, inp: ExplainInput, out: str) -> list[str]:
         problems = []
         if not 30 <= len(out) <= 1500:
-            problems.append("Uzasadnienie ma miec od 30 do 1500 znakow.")
+            problems.append("The explanation must have 30 to 1500 characters.")
         extra = numbers_in(out) - allowed_numbers(inp.facts)
         if extra:
             shown = ", ".join(sorted(str(n) for n in extra))
-            problems.append(f"Liczby spoza danych: {shown}. Uzywaj tylko liczb z faktow.")
+            problems.append(f"Numbers not in the data: {shown}. Use only numbers from the facts.")
         missing = [i["name"] for i in inp.facts.get("cancel", []) if not mentions(out, i["name"])]
         if missing:
-            problems.append(f"Uzasadnienie musi wymienic: {', '.join(missing)}.")
+            problems.append(f"The explanation must mention: {', '.join(missing)}.")
         return problems
 
     def fallback(self, inp: ExplainInput) -> str:

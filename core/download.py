@@ -1,14 +1,14 @@
-"""Szybkie pobieranie duzych plikow: wiele polaczen naraz (zakresy HTTP Range), wznawianie, sprawdzanie sha256.
+"""Fast download of large files: many connections at once (HTTP Range requests), resuming, sha256 check.
 
-Jedno polaczenie HTTP rzadko wykorzystuje cale lacze (np. 130 Mb/s przy laczu 600 Mb/s), bo serwery
-i siec ograniczaja predkosc pojedynczego strumienia. Plik jest dzielony na kawalki, ktore pobiera
-naraz kilkanascie watkow - kazdy zapisuje swoj kawalek w odpowiednie miejsce pliku.
+A single HTTP connection rarely uses the whole link (e.g. 130 Mb/s on a 600 Mb/s link), because servers
+and the network limit the speed of a single stream. The file is split into chunks that a dozen or so
+threads download at once - each writes its chunk to the right place in the file.
 
-- kazdy kawalek idzie pod ORYGINALNY adres (przekierowanie na CDN jest wykonywane za kazdym razem),
-  wiec podpisane linki z krotka waznoscia (GitHub, Cloudflare) nie wygasaja w trakcie,
-- przerwany kawalek jest ponawiany od miejsca przerwania (do 8 prob),
-- postep zapisuje sie w <plik>.part.json - po przerwaniu (np. zamknieciu aplikacji) pobieranie wznawia sie,
-- serwer bez obslugi zakresow -> zwykle pobieranie jednym strumieniem.
+- every chunk goes to the ORIGINAL address (the redirect to the CDN is followed every time),
+  so signed links with a short lifetime (GitHub, Cloudflare) do not expire in the meantime,
+- an interrupted chunk is retried from the point of interruption (up to 8 attempts),
+- progress is saved in <file>.part.json - after an interruption (e.g. closing the app) the download resumes,
+- a server without range support -> a plain single-stream download.
 """
 
 from __future__ import annotations
@@ -37,7 +37,7 @@ class DownloadError(RuntimeError):
 
 
 def _probe(url: str, headers: dict) -> tuple[int | None, bool]:
-    """(rozmiar, czy serwer obsluguje zakresy)."""
+    """(size, whether the server supports ranges)."""
     with requests.get(url, headers={**headers, "Range": "bytes=0-0"}, stream=True, timeout=(15, 60)) as response:
         if response.status_code == 206:
             content_range = response.headers.get("Content-Range", "")
@@ -71,7 +71,7 @@ def sha256_of(path: Path) -> str:
 def download(url: str, dest: Path, *, size: int | None = None, sha256: str | None = None,
              connections: int = CONNECTIONS, on_progress: Progress | None = None,
              headers: dict | None = None, cancel: threading.Event | None = None) -> Path:
-    """Pobiera url do dest (atomowo: najpierw dest.part). Zwraca dest."""
+    """Downloads url to dest (atomically: first dest.part). Returns dest."""
     headers = headers or {}
     dest = Path(dest)
     dest.parent.mkdir(parents=True, exist_ok=True)
@@ -80,7 +80,7 @@ def download(url: str, dest: Path, *, size: int | None = None, sha256: str | Non
 
     total, ranges = _probe(url, headers)
     if size is not None and total is not None and total != size:
-        raise DownloadError(f"Serwer podaje rozmiar {total}, oczekiwano {size}.")
+        raise DownloadError(f"The server reports size {total}, expected {size}.")
     total = total or size
 
     if not ranges or not total or connections <= 1:
@@ -89,11 +89,11 @@ def download(url: str, dest: Path, *, size: int | None = None, sha256: str | Non
         _parallel(url, part, state_file, total, headers, connections, on_progress, cancel)
 
     if total is not None and part.stat().st_size != total:
-        raise DownloadError(f"Pobrano {part.stat().st_size} z {total} bajtów.")
+        raise DownloadError(f"Downloaded {part.stat().st_size} of {total} bytes.")
     if sha256 and sha256_of(part) != sha256.lower():
         part.unlink(missing_ok=True)
         state_file.unlink(missing_ok=True)
-        raise DownloadError("Suma kontrolna pobranego pliku się nie zgadza - plik usunięto.")
+        raise DownloadError("The checksum of the downloaded file does not match - the file was deleted.")
     os.replace(part, dest)
     state_file.unlink(missing_ok=True)
     return dest
@@ -107,7 +107,7 @@ def _single(url, part, total, headers, on_progress, cancel) -> None:
         with open(part, "wb") as out:
             for chunk in response.iter_content(READ):
                 if cancel is not None and cancel.is_set():
-                    raise DownloadError("Przerwano.")
+                    raise DownloadError("Interrupted.")
                 out.write(chunk)
                 done += len(chunk)
                 if on_progress:
@@ -147,19 +147,19 @@ def _parallel(url, part, state_file, total, headers, connections, on_progress, c
         written = 0
         for attempt in range(RETRIES):
             if stop.is_set() or (cancel is not None and cancel.is_set()):
-                raise DownloadError("Przerwano.")
+                raise DownloadError("Interrupted.")
             try:
                 rng = f"bytes={start + written}-{end}"
                 with session.get(url, headers={**headers, "Range": rng}, stream=True, timeout=(15, 60)) as response:
                     if response.status_code in (408, 429) or response.status_code >= 500:
                         raise requests.RequestException(f"HTTP {response.status_code}")
                     if response.status_code != 206:
-                        raise DownloadError(f"Serwer odpowiedział {response.status_code} zamiast 206.")
+                        raise DownloadError(f"The server answered {response.status_code} instead of 206.")
                     with open(part, "r+b") as out:
                         out.seek(start + written)
                         for chunk in response.iter_content(READ):
                             if stop.is_set() or (cancel is not None and cancel.is_set()):
-                                raise DownloadError("Przerwano.")
+                                raise DownloadError("Interrupted.")
                             out.write(chunk)
                             written += len(chunk)
                             with lock:
@@ -171,9 +171,9 @@ def _parallel(url, part, state_file, total, headers, connections, on_progress, c
                     return
             except (requests.RequestException, OSError) as error:
                 if attempt == RETRIES - 1:
-                    raise DownloadError(f"Kawałek {index}: {error}") from error
+                    raise DownloadError(f"Chunk {index}: {error}") from error
                 time.sleep(min(2 ** attempt, 20))
-        raise DownloadError(f"Kawałek {index} niekompletny.")
+        raise DownloadError(f"Chunk {index} is incomplete.")
 
     todo = [i for i in range(len(pieces)) if i not in finished]
     speed = _Speed()
@@ -195,8 +195,8 @@ def _parallel(url, part, state_file, total, headers, connections, on_progress, c
 
 
 def human(done: int, total: int, speed: float) -> str:
-    """'1,23 / 3,20 GB · 45 MB/s'"""
+    """'1.23 / 3.20 GB · 45 MB/s'"""
     text = f"{done / 1e9:.2f} / {total / 1e9:.2f} GB" if total else f"{done / 1e9:.2f} GB"
     if speed > 0:
         text += f" · {speed / 1e6:.0f} MB/s"
-    return text.replace(".", ",")
+    return text

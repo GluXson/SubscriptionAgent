@@ -1,4 +1,4 @@
-"""Uruchomienie interfejsu (NiceGUI): natywne okno (pywebview) albo przegladarka."""
+"""Starting the interface (NiceGUI): a native window (pywebview) or a browser."""
 
 from __future__ import annotations
 
@@ -37,22 +37,22 @@ def use_native_window(mode: str) -> bool:
 def _menu() -> dict[str, Callable]:
     def clear_cache():
         wipe_cache()
-        ui.notify("Cache wyczyszczony.")
+        ui.notify("Cache cleared.")
 
     async def delete_data():
         with ui.dialog() as dialog, ui.card():
-            ui.label("Usunąć wszystkie zapisane dane (subskrypcje, faktury, sesje) i cache?")
+            ui.label("Delete all stored data (subscriptions, invoices, sessions) and the cache?")
             with ui.row():
-                ui.button("Usuń", color="red", on_click=lambda: dialog.submit(True))
-                ui.button("Anuluj", on_click=lambda: dialog.submit(False)).props("flat")
+                ui.button("Delete", color="red", on_click=lambda: dialog.submit(True))
+                ui.button("Cancel", on_click=lambda: dialog.submit(False)).props("flat")
         if await dialog:
             wipe_user_data()
             ui.navigate.reload()
 
     return {
-        "Zacznij od zera": ui.navigate.reload,
-        "Wyczyść cache": clear_cache,
-        "Usuń moje dane": delete_data,
+        "Start from scratch": ui.navigate.reload,
+        "Clear cache": clear_cache,
+        "Delete my data": delete_data,
     }
 
 
@@ -70,9 +70,9 @@ def run_app(pipeline: Pipeline, *, title: str, settings: UISettings, browser: bo
             raise
         except Exception as error:
             log_event("pipeline_error", error=repr(error), traceback=traceback.format_exc())
-            chat.error(f"Wystąpił błąd: {error}. Szczegóły zapisano w katalogu logs/.")
+            chat.error(f"An error occurred: {error}. Details were saved in the logs/ directory.")
             with chat.stream:
-                ui.button("Zacznij od zera", icon="restart_alt", on_click=ui.navigate.reload) \
+                ui.button("Start from scratch", icon="restart_alt", on_click=ui.navigate.reload) \
                     .props("outline no-caps color=green")
 
     def root() -> None:
@@ -96,7 +96,7 @@ def run_app(pipeline: Pipeline, *, title: str, settings: UISettings, browser: bo
         app.on_disconnect(lambda: background_tasks.create(shutdown_when_idle(), name="idle-shutdown"))
 
     def mark_ready() -> None:
-        """Launcher czeka na ten plik, zeby zamknac okienko "Uruchamiam…"."""
+        """The launcher waits for this file to close the "Starting…" window."""
         try:
             (paths.runtime / "ready.flag").write_text("ok")
         except OSError:

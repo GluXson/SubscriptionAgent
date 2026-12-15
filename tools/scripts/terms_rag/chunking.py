@@ -1,4 +1,4 @@
-"""Podzial regulaminu na fragmenty o zblizonej dlugosci z zakladka."""
+"""Splitting terms of service into chunks of similar length with an overlap."""
 
 from __future__ import annotations
 

@@ -1,8 +1,8 @@
-# Ustawienia SubscriptionAgent. Domyslne wartosci sa w core/settings.py - tu tylko nadpisania.
-# ui.window: auto | native | browser. llm.mode: local (Ollama w runtime/) | external (llm.base_url) | off.
-# llm.model = "auto" dobiera Qwen 3.5 (2B/4B/9B) do RAM i karty graficznej; vision_model = "auto" = ten sam model,
-# "" wylacza odczyt faktur i zdjec. [browsers.*]: klucze "firefox*" = Firefox,
-# reszta = Chromium; %ZMIENNA% i ~ sa rozwijane.
+# SubscriptionAgent settings. Default values are in core/settings.py - only overrides here.
+# ui.window: auto | native | browser. llm.mode: local (Ollama in runtime/) | external (llm.base_url) | off.
+# llm.model = "auto" picks Qwen 3.5 (2B/4B/9B) for the RAM and graphics card; vision_model = "auto" = the same model,
+# "" disables reading invoices and photos. [browsers.*]: keys "firefox*" = Firefox,
+# the rest = Chromium; %VARIABLE% and ~ are expanded.
 
 [app]
 title = "SubscriptionAgent"
@@ -31,7 +31,7 @@ rare_max_visits = 2
 billing_keywords = [
     "account", "billing", "subscription", "subscriptions", "membership", "manage",
     "payment", "payments", "plan", "plans", "checkout", "invoice", "invoices",
-    "konto", "abonament", "subskrypcja", "subskrypcje", "platnosci", "faktury",
+    "my-account", "renew", "upgrade", "receipts",
 ]
 
 [detection]

@@ -1,10 +1,10 @@
-"""Rozumienie celu: reguly + model -> ustawienia poczatkowe suwakow, kary, uslugi do zachowania.
+"""Understanding the goal: rules + model -> initial slider settings, penalties, services to keep.
 
-Cel nie opiera sie na kwocie (kwoty z tekstu sa pomijane). Z tekstu wynikaja tylko:
-- ustawienia poczatkowe suwakow (answers): smialosc ciecia, dublujace sie, rzadko uzywane, kary,
+The goal is not based on an amount (amounts in the text are skipped). Only these follow from the text:
+- initial slider settings (answers): cutting boldness, overlapping, rarely used, penalties,
 - avoid_penalties,
-- keep: uslugi, ktore uzytkownik chce zachowac (laczone z zaznaczeniem "Zostaw" na liscie).
-Reguly maja pierwszenstwo; model uzupelnia to, czego reguly nie zrozumialy.
+- keep: services the user wants to keep (combined with the "Keep" checkbox on the list).
+Rules take precedence; the model fills in what the rules did not understand.
 """
 
 from __future__ import annotations
@@ -19,15 +19,19 @@ from core.textutil import fold, match_name
 from llm.tasks.parse_preferences import ParsePreferences, PrefsInput
 
 NAME = "parse_preferences"
-LABEL = "Rozumienie celu"
+LABEL = "Understanding the goal"
 CRITICAL = True
 
-MIN_WORDS = ("najmniej", "jak najmniej", "malo zmian", "minimum zmian", "niewiele", "ostroznie", "delikatnie")
-MAX_WORDS = ("najwiecej", "jak najwiecej", "maksymal", "ile sie da", "wszystko co", "smialo", "agresywn", "tnij")
-NO_PENALTY = ("bez kar", "nie chce kar", "unikaj kar", "zadnych kar", "nie chce placic kar")
-PENALTY_OK = ("kary mi nie przeszkadzaja", "moge zaplacic kare", "kara nie problem", "kary nie problem")
-UNUSED_WORDS = ("nie uzywam", "nieuzywan", "nie korzystam", "rzadko", "malo uzywam", "zapomnial")
-KEEP_VERBS = re.compile(r"(zostaw\w*|zachow\w*|nie ruszaj\w*|nie rezygnuj\w*|nie chce rezygnowac z|nie oddam)")
+MIN_WORDS = ("as few", "fewest", "few changes", "minimal changes", "minimum changes", "carefully", "gently",
+             "cautious", "without a revolution")
+MAX_WORDS = ("as many as", "maximum", "maximal", "as much as possible", "everything that", "boldly", "aggressive",
+             "cut hard", "cut boldly")
+NO_PENALTY = ("no penalt", "without penalt", "avoid penalt", "don't want penalt", "dont want penalt",
+              "without paying penalt", "no cancellation fee", "without fees")
+PENALTY_OK = ("penalties don't matter", "penalties dont matter", "i can pay a penalty", "penalty is fine",
+              "penalties are fine", "penalties are ok")
+UNUSED_WORDS = ("don't use", "dont use", "unused", "not using", "rarely", "barely use", "forgot")
+KEEP_VERBS = re.compile(r"(keep\w*|leave\w*|don'?t touch|do not touch|don'?t cancel|do not cancel|hold on to)")
 
 
 class Input(BaseModel):
@@ -43,11 +47,11 @@ class Output(BaseModel):
 
 
 def kept_names(text: str, names: list[str]) -> list[str]:
-    """Uslugi, ktore uzytkownik chce zachowac ("...i zostawic Spotify", "nie ruszaj Netflixa")."""
+    """Services the user wants to keep ("...and keep Spotify", "don't touch Netflix")."""
     folded = fold(text)
     kept = []
     for match in KEEP_VERBS.finditer(folded):
-        clause = re.split(r"[.;!?]|\s(?:ale|lecz|a chce|i chce|oraz chce)\s", folded[match.end():], maxsplit=1)[0]
+        clause = re.split(r"[.;!?]|\s(?:but|though|and i want|and want)\s", folded[match.end():], maxsplit=1)[0]
         for name in names:
             stem = fold(name).split()[0].rstrip("+")[:6]
             if stem and stem in clause and name not in kept:

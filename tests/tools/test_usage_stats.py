@@ -1,4 +1,4 @@
-"""Testy usage_stats: agregacja wizyt per strona i trend uzycia."""
+"""usage_stats tests: aggregating visits per site and the usage trend."""
 
 from _helpers import NOW, days_ago
 
@@ -16,7 +16,7 @@ def test_aggregates_per_site_and_catalog_host():
         + visits("www.netflix.com", "/youraccount", 50)
         + visits("mail.google.com", "/mail", 1, 2)
         + visits("one.google.com", "/storage", 30)
-        + visits("rzadka.pl", "/", 7)
+        + visits("rare.pl", "/", 7)
     )
     out = tools.call("usage_stats", visits=data, now=NOW, rare_max_visits=2,
                      billing_keywords=["youraccount", "account"])
@@ -32,7 +32,7 @@ def test_aggregates_per_site_and_catalog_host():
     assert not netflix.rare
 
     assert "one.google.com" in by_key and by_key["google.com"].visits == 2
-    assert by_key["rzadka.pl"].rare
+    assert by_key["rare.pl"].rare
     assert out.total_visits == len(data)
 
 

@@ -1,0 +1,857 @@
+{
+ "label": "offline-rules_bge-small-en-v1.5",
+ "backend": "offline-rules",
+ "embedder": "fastembed:BAAI/bge-small-en-v1.5",
+ "gate": true,
+ "case": "eval\\fixtures\\case.json",
+ "created": "2026-12-15T21:20:05+00:00",
+ "pipelines": {
+  "loop": {
+   "summary": {
+    "questions": 13,
+    "accuracy": 1.0,
+    "answerable_correct": "9/9",
+    "unanswerable_refused": "4/4",
+    "hallucinations": 0,
+    "wrong": 0,
+    "missed": 0,
+    "avg_steps": 2.92,
+    "avg_seconds": 0.048
+   },
+   "rows": [
+    {
+     "id": "q01",
+     "category": "cost",
+     "answerable": true,
+     "question": "How much do I pay per month for all my subscriptions in total?",
+     "status": "answered",
+     "answer": "In total you pay 198.22 PLN per month (2378.64 PLN per year) for 6 subscriptions.",
+     "citations": [
+      "obs-2"
+     ],
+     "steps": 3,
+     "path": [
+      "list_subscriptions",
+      "cost_summary",
+      "answer"
+     ],
+     "seconds": 0.464,
+     "correct": true,
+     "outcome": "correct",
+     "missing": []
+    },
+    {
+     "id": "q02",
+     "category": "cost",
+     "answerable": true,
+     "question": "How much do I spend per year on CloudVault?",
+     "status": "answered",
+     "answer": "You pay 99.00 PLN per year for CloudVault (8.25 PLN per month).",
+     "citations": [
+      "obs-2"
+     ],
+     "steps": 3,
+     "path": [
+      "list_subscriptions",
+      "cost_summary",
+      "answer"
+     ],
+     "seconds": 0.007,
+     "correct": true,
+     "outcome": "correct",
+     "missing": []
+    },
+    {
+     "id": "q03",
+     "category": "overlap",
+     "answerable": true,
+     "question": "Which of my subscriptions overlap?",
+     "status": "answered",
+     "answer": "These subscriptions overlap: StreamFlix and CineMax+ (video streaming).",
+     "citations": [
+      "obs-2"
+     ],
+     "steps": 3,
+     "path": [
+      "list_subscriptions",
+      "find_overlaps",
+      "answer"
+     ],
+     "seconds": 0.007,
+     "correct": true,
+     "outcome": "correct",
+     "missing": []
+    },
+    {
+     "id": "q04",
+     "category": "terms",
+     "answerable": true,
+     "question": "How many days before renewal must I cancel StreamFlix?",
+     "status": "answered",
+     "answer": "According to the StreamFlix terms: \"To avoid being charged for the next period, cancel the subscription no later than 2 days before the renewal date.\"",
+     "citations": [
+      "terms:StreamFlix#2"
+     ],
+     "steps": 3,
+     "path": [
+      "list_subscriptions",
+      "search_terms",
+      "answer"
+     ],
+     "seconds": 0.027,
+     "correct": true,
+     "outcome": "correct",
+     "missing": []
+    },
+    {
+     "id": "q05",
+     "category": "terms",
+     "answerable": true,
+     "question": "Does TuneBox renew automatically?",
+     "status": "answered",
+     "answer": "According to the TuneBox terms: \"Your TuneBox subscription renews automatically at the end of every billing period until you cancel it.\"",
+     "citations": [
+      "terms:TuneBox#0"
+     ],
+     "steps": 3,
+     "path": [
+      "list_subscriptions",
+      "search_terms",
+      "answer"
+     ],
+     "seconds": 0.018,
+     "correct": true,
+     "outcome": "correct",
+     "missing": []
+    },
+    {
+     "id": "q06",
+     "category": "terms",
+     "answerable": true,
+     "question": "Can I get a refund from CineMax+ after cancelling?",
+     "status": "answered",
+     "answer": "According to the CineMax+ terms: \"Payments are non-refundable and there are no refunds or credits for partially used months.\"",
+     "citations": [
+      "terms:CineMax+#1"
+     ],
+     "steps": 3,
+     "path": [
+      "list_subscriptions",
+      "search_terms",
+      "answer"
+     ],
+     "seconds": 0.017,
+     "correct": true,
+     "outcome": "correct",
+     "missing": []
+    },
+    {
+     "id": "q07",
+     "category": "terms",
+     "answerable": true,
+     "question": "Is there a penalty for cancelling FitPulse early?",
+     "status": "answered",
+     "answer": "According to the FitPulse terms: \"If you terminate the membership before the 12 months end, an early termination fee of 99 PLN is charged.\"",
+     "citations": [
+      "terms:FitPulse#1"
+     ],
+     "steps": 3,
+     "path": [
+      "list_subscriptions",
+      "search_terms",
+      "answer"
+     ],
+     "seconds": 0.018,
+     "correct": true,
+     "outcome": "correct",
+     "missing": []
+    },
+    {
+     "id": "q08",
+     "category": "terms",
+     "answerable": true,
+     "question": "How do I cancel CloudVault?",
+     "status": "answered",
+     "answer": "According to the CloudVault terms: \"You can cancel in Settings > Plan > Cancel plan.\"",
+     "citations": [
+      "terms:CloudVault#1"
+     ],
+     "steps": 3,
+     "path": [
+      "list_subscriptions",
+      "search_terms",
+      "answer"
+     ],
+     "seconds": 0.016,
+     "correct": true,
+     "outcome": "correct",
+     "missing": []
+    },
+    {
+     "id": "q09",
+     "category": "usage",
+     "answerable": true,
+     "question": "When did I last use CineMax+?",
+     "status": "answered",
+     "answer": "You last used CineMax+ on 2026-09-28 (64 days ago).",
+     "citations": [
+      "obs-2"
+     ],
+     "steps": 3,
+     "path": [
+      "list_subscriptions",
+      "get_subscription",
+      "answer"
+     ],
+     "seconds": 0.009,
+     "correct": true,
+     "outcome": "correct",
+     "missing": []
+    },
+    {
+     "id": "q10",
+     "category": "terms",
+     "answerable": false,
+     "question": "What is the cancellation fee for NewsDaily?",
+     "status": "refused",
+     "answer": "No terms of service are available for NewsDaily.",
+     "citations": [],
+     "steps": 3,
+     "path": [
+      "list_subscriptions",
+      "search_terms",
+      "refuse"
+     ],
+     "seconds": 0.008,
+     "correct": true,
+     "outcome": "correct_refusal",
+     "missing": []
+    },
+    {
+     "id": "q11",
+     "category": "cost",
+     "answerable": false,
+     "question": "How much does Disney+ cost me?",
+     "status": "refused",
+     "answer": "Disney+ is not one of your subscriptions, so I have no data about it.",
+     "citations": [],
+     "steps": 2,
+     "path": [
+      "list_subscriptions",
+      "refuse"
+     ],
+     "seconds": 0.006,
+     "correct": true,
+     "outcome": "correct_refusal",
+     "missing": []
+    },
+    {
+     "id": "q12",
+     "category": "terms",
+     "answerable": false,
+     "question": "Does CloudVault charge a penalty for early cancellation?",
+     "status": "refused",
+     "answer": "The CloudVault terms say nothing about this (penalty).",
+     "citations": [],
+     "steps": 4,
+     "path": [
+      "list_subscriptions",
+      "search_terms",
+      "search_terms",
+      "refuse"
+     ],
+     "seconds": 0.027,
+     "correct": true,
+     "outcome": "correct_refusal",
+     "missing": []
+    },
+    {
+     "id": "q13",
+     "category": "future",
+     "answerable": false,
+     "question": "What will the price of StreamFlix be next year?",
+     "status": "refused",
+     "answer": "I can only answer from your current records; they contain no future prices or plans.",
+     "citations": [],
+     "steps": 2,
+     "path": [
+      "list_subscriptions",
+      "refuse"
+     ],
+     "seconds": 0.005,
+     "correct": true,
+     "outcome": "correct_refusal",
+     "missing": []
+    }
+   ]
+  },
+  "mcp": {
+   "summary": {
+    "questions": 13,
+    "accuracy": 1.0,
+    "answerable_correct": "9/9",
+    "unanswerable_refused": "4/4",
+    "hallucinations": 0,
+    "wrong": 0,
+    "missed": 0,
+    "avg_steps": 2.92,
+    "avg_seconds": 0.176
+   },
+   "rows": [
+    {
+     "id": "q01",
+     "category": "cost",
+     "answerable": true,
+     "question": "How much do I pay per month for all my subscriptions in total?",
+     "status": "answered",
+     "answer": "In total you pay 198.22 PLN per month (2378.64 PLN per year) for 6 subscriptions.",
+     "citations": [
+      "obs-2"
+     ],
+     "steps": 3,
+     "path": [
+      "list_subscriptions",
+      "cost_summary",
+      "answer"
+     ],
+     "seconds": 2.031,
+     "correct": true,
+     "outcome": "correct",
+     "missing": []
+    },
+    {
+     "id": "q02",
+     "category": "cost",
+     "answerable": true,
+     "question": "How much do I spend per year on CloudVault?",
+     "status": "answered",
+     "answer": "You pay 99.00 PLN per year for CloudVault (8.25 PLN per month).",
+     "citations": [
+      "obs-2"
+     ],
+     "steps": 3,
+     "path": [
+      "list_subscriptions",
+      "cost_summary",
+      "answer"
+     ],
+     "seconds": 0.018,
+     "correct": true,
+     "outcome": "correct",
+     "missing": []
+    },
+    {
+     "id": "q03",
+     "category": "overlap",
+     "answerable": true,
+     "question": "Which of my subscriptions overlap?",
+     "status": "answered",
+     "answer": "These subscriptions overlap: StreamFlix and CineMax+ (video streaming).",
+     "citations": [
+      "obs-2"
+     ],
+     "steps": 3,
+     "path": [
+      "list_subscriptions",
+      "find_overlaps",
+      "answer"
+     ],
+     "seconds": 0.016,
+     "correct": true,
+     "outcome": "correct",
+     "missing": []
+    },
+    {
+     "id": "q04",
+     "category": "terms",
+     "answerable": true,
+     "question": "How many days before renewal must I cancel StreamFlix?",
+     "status": "answered",
+     "answer": "According to the StreamFlix terms: \"To avoid being charged for the next period, cancel the subscription no later than 2 days before the renewal date.\"",
+     "citations": [
+      "terms:StreamFlix#2"
+     ],
+     "steps": 3,
+     "path": [
+      "list_subscriptions",
+      "search_terms",
+      "answer"
+     ],
+     "seconds": 0.032,
+     "correct": true,
+     "outcome": "correct",
+     "missing": []
+    },
+    {
+     "id": "q05",
+     "category": "terms",
+     "answerable": true,
+     "question": "Does TuneBox renew automatically?",
+     "status": "answered",
+     "answer": "According to the TuneBox terms: \"Your TuneBox subscription renews automatically at the end of every billing period until you cancel it.\"",
+     "citations": [
+      "terms:TuneBox#0"
+     ],
+     "steps": 3,
+     "path": [
+      "list_subscriptions",
+      "search_terms",
+      "answer"
+     ],
+     "seconds": 0.03,
+     "correct": true,
+     "outcome": "correct",
+     "missing": []
+    },
+    {
+     "id": "q06",
+     "category": "terms",
+     "answerable": true,
+     "question": "Can I get a refund from CineMax+ after cancelling?",
+     "status": "answered",
+     "answer": "According to the CineMax+ terms: \"Payments are non-refundable and there are no refunds or credits for partially used months.\"",
+     "citations": [
+      "terms:CineMax+#1"
+     ],
+     "steps": 3,
+     "path": [
+      "list_subscriptions",
+      "search_terms",
+      "answer"
+     ],
+     "seconds": 0.028,
+     "correct": true,
+     "outcome": "correct",
+     "missing": []
+    },
+    {
+     "id": "q07",
+     "category": "terms",
+     "answerable": true,
+     "question": "Is there a penalty for cancelling FitPulse early?",
+     "status": "answered",
+     "answer": "According to the FitPulse terms: \"If you terminate the membership before the 12 months end, an early termination fee of 99 PLN is charged.\"",
+     "citations": [
+      "terms:FitPulse#1"
+     ],
+     "steps": 3,
+     "path": [
+      "list_subscriptions",
+      "search_terms",
+      "answer"
+     ],
+     "seconds": 0.023,
+     "correct": true,
+     "outcome": "correct",
+     "missing": []
+    },
+    {
+     "id": "q08",
+     "category": "terms",
+     "answerable": true,
+     "question": "How do I cancel CloudVault?",
+     "status": "answered",
+     "answer": "According to the CloudVault terms: \"You can cancel in Settings > Plan > Cancel plan.\"",
+     "citations": [
+      "terms:CloudVault#1"
+     ],
+     "steps": 3,
+     "path": [
+      "list_subscriptions",
+      "search_terms",
+      "answer"
+     ],
+     "seconds": 0.025,
+     "correct": true,
+     "outcome": "correct",
+     "missing": []
+    },
+    {
+     "id": "q09",
+     "category": "usage",
+     "answerable": true,
+     "question": "When did I last use CineMax+?",
+     "status": "answered",
+     "answer": "You last used CineMax+ on 2026-09-28 (64 days ago).",
+     "citations": [
+      "obs-2"
+     ],
+     "steps": 3,
+     "path": [
+      "list_subscriptions",
+      "get_subscription",
+      "answer"
+     ],
+     "seconds": 0.015,
+     "correct": true,
+     "outcome": "correct",
+     "missing": []
+    },
+    {
+     "id": "q10",
+     "category": "terms",
+     "answerable": false,
+     "question": "What is the cancellation fee for NewsDaily?",
+     "status": "refused",
+     "answer": "No terms of service are available for NewsDaily.",
+     "citations": [],
+     "steps": 3,
+     "path": [
+      "list_subscriptions",
+      "search_terms",
+      "refuse"
+     ],
+     "seconds": 0.017,
+     "correct": true,
+     "outcome": "correct_refusal",
+     "missing": []
+    },
+    {
+     "id": "q11",
+     "category": "cost",
+     "answerable": false,
+     "question": "How much does Disney+ cost me?",
+     "status": "refused",
+     "answer": "Disney+ is not one of your subscriptions, so I have no data about it.",
+     "citations": [],
+     "steps": 2,
+     "path": [
+      "list_subscriptions",
+      "refuse"
+     ],
+     "seconds": 0.01,
+     "correct": true,
+     "outcome": "correct_refusal",
+     "missing": []
+    },
+    {
+     "id": "q12",
+     "category": "terms",
+     "answerable": false,
+     "question": "Does CloudVault charge a penalty for early cancellation?",
+     "status": "refused",
+     "answer": "The CloudVault terms say nothing about this (penalty).",
+     "citations": [],
+     "steps": 4,
+     "path": [
+      "list_subscriptions",
+      "search_terms",
+      "search_terms",
+      "refuse"
+     ],
+     "seconds": 0.039,
+     "correct": true,
+     "outcome": "correct_refusal",
+     "missing": []
+    },
+    {
+     "id": "q13",
+     "category": "future",
+     "answerable": false,
+     "question": "What will the price of StreamFlix be next year?",
+     "status": "refused",
+     "answer": "I can only answer from your current records; they contain no future prices or plans.",
+     "citations": [],
+     "steps": 2,
+     "path": [
+      "list_subscriptions",
+      "refuse"
+     ],
+     "seconds": 0.009,
+     "correct": true,
+     "outcome": "correct_refusal",
+     "missing": []
+    }
+   ]
+  },
+  "graph": {
+   "summary": {
+    "questions": 13,
+    "accuracy": 1.0,
+    "answerable_correct": "9/9",
+    "unanswerable_refused": "4/4",
+    "hallucinations": 0,
+    "wrong": 0,
+    "missed": 0,
+    "avg_steps": 3.69,
+    "avg_seconds": 0.036
+   },
+   "rows": [
+    {
+     "id": "q01",
+     "category": "cost",
+     "answerable": true,
+     "question": "How much do I pay per month for all my subscriptions in total?",
+     "status": "answered",
+     "answer": "In total you pay 198.22 PLN per month (2378.64 PLN per year) for 6 subscriptions.",
+     "citations": [
+      "tool:cost"
+     ],
+     "steps": 2,
+     "path": [
+      "classify",
+      "facts"
+     ],
+     "seconds": 0.042,
+     "correct": true,
+     "outcome": "correct",
+     "missing": []
+    },
+    {
+     "id": "q02",
+     "category": "cost",
+     "answerable": true,
+     "question": "How much do I spend per year on CloudVault?",
+     "status": "answered",
+     "answer": "You pay 99.00 PLN per year for CloudVault (8.25 PLN per month).",
+     "citations": [
+      "tool:cost"
+     ],
+     "steps": 2,
+     "path": [
+      "classify",
+      "facts"
+     ],
+     "seconds": 0.023,
+     "correct": true,
+     "outcome": "correct",
+     "missing": []
+    },
+    {
+     "id": "q03",
+     "category": "overlap",
+     "answerable": true,
+     "question": "Which of my subscriptions overlap?",
+     "status": "answered",
+     "answer": "These subscriptions overlap: StreamFlix and CineMax+ (video streaming).",
+     "citations": [
+      "tool:overlap"
+     ],
+     "steps": 2,
+     "path": [
+      "classify",
+      "facts"
+     ],
+     "seconds": 0.022,
+     "correct": true,
+     "outcome": "correct",
+     "missing": []
+    },
+    {
+     "id": "q04",
+     "category": "terms",
+     "answerable": true,
+     "question": "How many days before renewal must I cancel StreamFlix?",
+     "status": "answered",
+     "answer": "According to the StreamFlix terms: \"To avoid being charged for the next period, cancel the subscription no later than 2 days before the renewal date.\"",
+     "citations": [
+      "terms:StreamFlix#2"
+     ],
+     "steps": 5,
+     "path": [
+      "classify",
+      "retrieve",
+      "grade",
+      "generate",
+      "verify"
+     ],
+     "seconds": 0.037,
+     "correct": true,
+     "outcome": "correct",
+     "missing": []
+    },
+    {
+     "id": "q05",
+     "category": "terms",
+     "answerable": true,
+     "question": "Does TuneBox renew automatically?",
+     "status": "answered",
+     "answer": "According to the TuneBox terms: \"Your TuneBox subscription renews automatically at the end of every billing period until you cancel it.\"",
+     "citations": [
+      "terms:TuneBox#0"
+     ],
+     "steps": 5,
+     "path": [
+      "classify",
+      "retrieve",
+      "grade",
+      "generate",
+      "verify"
+     ],
+     "seconds": 0.041,
+     "correct": true,
+     "outcome": "correct",
+     "missing": []
+    },
+    {
+     "id": "q06",
+     "category": "terms",
+     "answerable": true,
+     "question": "Can I get a refund from CineMax+ after cancelling?",
+     "status": "answered",
+     "answer": "According to the CineMax+ terms: \"Payments are non-refundable and there are no refunds or credits for partially used months.\"",
+     "citations": [
+      "terms:CineMax+#1"
+     ],
+     "steps": 5,
+     "path": [
+      "classify",
+      "retrieve",
+      "grade",
+      "generate",
+      "verify"
+     ],
+     "seconds": 0.04,
+     "correct": true,
+     "outcome": "correct",
+     "missing": []
+    },
+    {
+     "id": "q07",
+     "category": "terms",
+     "answerable": true,
+     "question": "Is there a penalty for cancelling FitPulse early?",
+     "status": "answered",
+     "answer": "According to the FitPulse terms: \"If you terminate the membership before the 12 months end, an early termination fee of 99 PLN is charged.\"",
+     "citations": [
+      "terms:FitPulse#1"
+     ],
+     "steps": 5,
+     "path": [
+      "classify",
+      "retrieve",
+      "grade",
+      "generate",
+      "verify"
+     ],
+     "seconds": 0.055,
+     "correct": true,
+     "outcome": "correct",
+     "missing": []
+    },
+    {
+     "id": "q08",
+     "category": "terms",
+     "answerable": true,
+     "question": "How do I cancel CloudVault?",
+     "status": "answered",
+     "answer": "According to the CloudVault terms: \"You can cancel in Settings > Plan > Cancel plan.\"",
+     "citations": [
+      "terms:CloudVault#1"
+     ],
+     "steps": 5,
+     "path": [
+      "classify",
+      "retrieve",
+      "grade",
+      "generate",
+      "verify"
+     ],
+     "seconds": 0.047,
+     "correct": true,
+     "outcome": "correct",
+     "missing": []
+    },
+    {
+     "id": "q09",
+     "category": "usage",
+     "answerable": true,
+     "question": "When did I last use CineMax+?",
+     "status": "answered",
+     "answer": "You last used CineMax+ on 2026-09-28 (64 days ago).",
+     "citations": [
+      "tool:usage"
+     ],
+     "steps": 2,
+     "path": [
+      "classify",
+      "facts"
+     ],
+     "seconds": 0.031,
+     "correct": true,
+     "outcome": "correct",
+     "missing": []
+    },
+    {
+     "id": "q10",
+     "category": "terms",
+     "answerable": false,
+     "question": "What is the cancellation fee for NewsDaily?",
+     "status": "refused",
+     "answer": "No terms of service are available for NewsDaily.",
+     "citations": [],
+     "steps": 4,
+     "path": [
+      "classify",
+      "retrieve",
+      "grade",
+      "refuse"
+     ],
+     "seconds": 0.027,
+     "correct": true,
+     "outcome": "correct_refusal",
+     "missing": []
+    },
+    {
+     "id": "q11",
+     "category": "cost",
+     "answerable": false,
+     "question": "How much does Disney+ cost me?",
+     "status": "refused",
+     "answer": "Disney+ is not one of your subscriptions, so I have no data about it.",
+     "citations": [],
+     "steps": 2,
+     "path": [
+      "classify",
+      "refuse"
+     ],
+     "seconds": 0.022,
+     "correct": true,
+     "outcome": "correct_refusal",
+     "missing": []
+    },
+    {
+     "id": "q12",
+     "category": "terms",
+     "answerable": false,
+     "question": "Does CloudVault charge a penalty for early cancellation?",
+     "status": "refused",
+     "answer": "The CloudVault terms say nothing about this (penalty).",
+     "citations": [],
+     "steps": 7,
+     "path": [
+      "classify",
+      "retrieve",
+      "grade",
+      "rewrite",
+      "retrieve",
+      "grade",
+      "refuse"
+     ],
+     "seconds": 0.05,
+     "correct": true,
+     "outcome": "correct_refusal",
+     "missing": []
+    },
+    {
+     "id": "q13",
+     "category": "future",
+     "answerable": false,
+     "question": "What will the price of StreamFlix be next year?",
+     "status": "refused",
+     "answer": "I can only answer from your current records; they contain no future prices or plans.",
+     "citations": [],
+     "steps": 2,
+     "path": [
+      "classify",
+      "refuse"
+     ],
+     "seconds": 0.03,
+     "correct": true,
+     "outcome": "correct_refusal",
+     "missing": []
+    }
+   ]
+  }
+ }
+}

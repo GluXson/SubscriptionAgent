@@ -1,13 +1,13 @@
-"""Launcher SubscriptionAgent - budowany do SubscriptionAgent.exe (Windows) lub SubscriptionAgent (Linux).
+"""SubscriptionAgent launcher - built into SubscriptionAgent.exe (Windows) or SubscriptionAgent (Linux).
 
-Nie zawiera kodu aplikacji. Robi trzy rzeczy:
-1. znajduje uv (runtime/uv, potem PATH) albo pobiera go do runtime/uv,
-2. `uv sync` - przy pierwszym uruchomieniu uv sam pobiera Pythona i zaleznosci do runtime/,
-3. uruchamia runtime/venv/.../python main.py (bez uv, gdy zaleznosci sie nie zmienily) i pokazuje
-   okienko "Uruchamiam…", dopoki aplikacja nie zglosi gotowosci okna (runtime/ready.flag).
+It contains no application code. It does three things:
+1. finds uv (runtime/uv, then PATH) or downloads it to runtime/uv,
+2. `uv sync` - on the first start uv itself downloads Python and the dependencies into runtime/,
+3. starts runtime/venv/.../python main.py (without uv when the dependencies did not change) and shows
+   a "Starting…" window until the app reports that its window is ready (runtime/ready.flag).
 
-Tylko biblioteka standardowa, zeby plik wykonywalny byl maly. Zmiany w kodzie aplikacji
-nie wymagaja przebudowy launchera.
+Standard library only, so the executable stays small. Changes in the application code
+do not require rebuilding the launcher.
 """
 
 from __future__ import annotations
@@ -63,7 +63,7 @@ def tail(path: Path, lines: int = 15) -> str:
 
 
 def show_error(title: str, message: str) -> None:
-    log(f"BLAD: {title}\n{message}")
+    log(f"ERROR: {title}\n{message}")
     try:
         import tkinter
         from tkinter import messagebox
@@ -91,7 +91,7 @@ def uv_asset() -> str:
 
 def download_uv(target: Path) -> Path:
     asset = uv_asset()
-    log(f"Pobieranie uv ({asset})…")
+    log(f"Downloading uv ({asset})…")
     target.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
         archive = Path(tmp) / asset
@@ -169,7 +169,7 @@ APP_ID = "nicegui.SubscriptionAgent"
 
 
 def set_app_id() -> None:
-    """Windows: wlasna grupa na pasku zadan (a nie 'Python'), dzieki czemu widac ikone swinki."""
+    """Windows: own taskbar group (not 'Python'), so the piggy-bank icon is shown."""
     if WINDOWS:
         try:
             import ctypes
@@ -180,7 +180,7 @@ def set_app_id() -> None:
 
 
 def last_activity(path: Path) -> str:
-    """Ostatnia linia z logu uv - pokazywana pod paskiem, zeby bylo widac, ze cos sie dzieje."""
+    """Last line of the uv log - shown below the bar so it is visible that something is happening."""
     for line in reversed(tail(path, 5).splitlines()):
         line = line.strip()
         if line and not line.startswith("$ "):
@@ -190,7 +190,7 @@ def last_activity(path: Path) -> str:
 
 
 class Splash:
-    """Male okno z paskiem 'w toku' - widoczne od kliknieca exe do pokazania okna aplikacji."""
+    """Small window with an 'in progress' bar - visible from clicking the exe until the app window shows."""
 
     WIDTH, HEIGHT = 500, 170
 
@@ -211,7 +211,7 @@ class Splash:
             self.root.resizable(False, False)
             self.root.configure(bg="#1e2124")
             wrap = self.WIDTH - 60
-            self.label = tkinter.Label(self.root, text="Uruchamiam…", bg="#1e2124", fg="#e5e7eb",
+            self.label = tkinter.Label(self.root, text="Starting…", bg="#1e2124", fg="#e5e7eb",
                                        font=("Segoe UI", 11), wraplength=wrap, justify="center")
             self.label.pack(pady=(22, 10), padx=20)
             bar = ttk.Progressbar(self.root, mode="indeterminate", length=wrap)
@@ -228,7 +228,7 @@ class Splash:
             self.root = None
 
     def wait(self, text: str, done, detail=None) -> None:
-        """Pokazuje tekst (i opcjonalnie szczegol z detail()) dopoki done() nie zwroci True."""
+        """Shows the text (and optionally a detail from detail()) until done() returns True."""
         if self.root is None:
             while not done():
                 time.sleep(0.2)
@@ -260,17 +260,17 @@ def main() -> int:
             uv = find_uv()
         except Exception as error:
             splash.close()
-            show_error("Nie udało się przygotować uv", f"{error}\n\nSzczegóły: {LAUNCHER_LOG}")
+            show_error("Could not prepare uv", f"{error}\n\nDetails: {LAUNCHER_LOG}")
             return 1
         sync = [str(uv), "sync", "--project", str(ROOT)]
         if (ROOT / "uv.lock").is_file():
             sync.append("--locked")
         process = start(sync, env, LAUNCHER_LOG)
-        splash.wait("Przygotowuję środowisko – tylko przy pierwszym uruchomieniu lub po aktualizacji…",
+        splash.wait("Preparing the environment - only on the first start or after an update…",
                     lambda: process.poll() is not None, detail=lambda: last_activity(LAUNCHER_LOG))
         if process.returncode != 0:
             splash.close()
-            show_error("Nie udało się przygotować środowiska", tail(LAUNCHER_LOG))
+            show_error("Could not prepare the environment", tail(LAUNCHER_LOG))
             return process.returncode
         STAMP.write_text(deps_hash())
 
@@ -280,13 +280,13 @@ def main() -> int:
         python = python.with_name("python.exe")
     app = start([str(python), str(ROOT / "main.py"), *args], env, APP_LOG)
     deadline = time.monotonic() + 120
-    splash.wait("Uruchamiam aplikację…",
+    splash.wait("Starting the application…",
                 lambda: READY_FLAG.exists() or app.poll() is not None or time.monotonic() > deadline)
     splash.close()
 
     code = app.wait()
     if code not in (0, 130):
-        show_error(f"{APP} zakończył się błędem (kod {code})", tail(APP_LOG) or tail(LAUNCHER_LOG))
+        show_error(f"{APP} exited with an error (code {code})", tail(APP_LOG) or tail(LAUNCHER_LOG))
     return code
 
 

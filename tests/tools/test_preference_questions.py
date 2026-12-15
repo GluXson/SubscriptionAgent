@@ -1,4 +1,4 @@
-"""Testy preference_questions: zawsze 1-5 suwakow, tylko sensowne wskazniki, wybor modelu walidowany."""
+"""preference_questions tests: always 1-5 sliders, only sensible indicators, model choice validated."""
 
 from _helpers import ASSESSMENT, sub, user_case
 
@@ -26,20 +26,20 @@ def test_model_chooses_and_is_validated(fake_llm):
     fake_llm.respond("group_services", ASSESSMENT)
     invented = {"indicators": [{"key": "mood", "start": 0, "why": "?"}]}
     good = {"indicators": [
-        {"key": "duplicates", "start": 1, "why": "Masz trzy serwisy z serialami."},
-        {"key": "value", "start": 0, "why": "Główne kryterium."},
-        {"key": "penalty", "start": 0.5, "why": "Adobe ma umowę z karą."}]}
+        {"key": "duplicates", "start": 1, "why": "You have three series platforms."},
+        {"key": "value", "start": 0, "why": "The main criterion."},
+        {"key": "penalty", "start": 0.5, "why": "Adobe has a contract with a penalty."}]}
     fake_llm.respond("choose_indicators", invented, good)
-    out = tools.call("preference_questions", subscriptions=user_case(), goal="jedna platforma do seriali")
+    out = tools.call("preference_questions", subscriptions=user_case(), goal="one platform for series")
     assert out.source == "llm" and keys(out) == ["duplicates", "value", "penalty"]
-    assert out.questions[0].default == 1.0 and out.questions[0].help == "Masz trzy serwisy z serialami."
+    assert out.questions[0].default == 1.0 and out.questions[0].help == "You have three series platforms."
     assert fake_llm.calls_for("choose_indicators") == 2
 
 
 def test_starts_from_goal_take_precedence(fake_llm):
     fake_llm.respond("group_services", ASSESSMENT)
-    fake_llm.respond("choose_indicators", {"indicators": [{"key": "aggressiveness", "start": 1, "why": "Tniesz."}]})
-    out = tools.call("preference_questions", subscriptions=user_case(), goal="ostrożnie",
+    fake_llm.respond("choose_indicators", {"indicators": [{"key": "aggressiveness", "start": 1, "why": "You cut."}]})
+    out = tools.call("preference_questions", subscriptions=user_case(), goal="carefully",
                      preferences=Preferences(answers={"aggressiveness": -1.0}))
     assert out.questions[0].default == -1.0
 

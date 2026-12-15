@@ -1,4 +1,4 @@
-"""Testy close_browsers: komendy dla Windows i Linuksa, tryb na sucho, zamykanie po PID."""
+"""close_browsers tests: commands for Windows and Linux, dry-run mode, closing by PID."""
 
 from core.registry import tools
 from tools.scripts.close_browsers import commands_for

@@ -1,11 +1,11 @@
-"""Funkcje Windows dla odczytu historii (ctypes, bez dodatkowych bibliotek).
+"""Windows functions for reading history (ctypes, no extra libraries).
 
-- open_shared(path): otwarcie pliku do odczytu z pelnym wspoldzieleniem (FILE_SHARE_READ|WRITE|DELETE).
-  Dziala, gdy przegladarka ma plik otwarty do zapisu - w przeciwienstwie do shutil.copy2 (CopyFile2).
-- locking_processes(path): ktore procesy trzymaja plik (Restart Manager - to samo API, ktorego uzywa
-  instalator Windows, zeby napisac "zamknij te programy"). Dzieki temu wiemy DOKLADNIE, co zamknac.
+- open_shared(path): opens a file for reading with full sharing (FILE_SHARE_READ|WRITE|DELETE).
+  Works while the browser has the file open for writing - unlike shutil.copy2 (CopyFile2).
+- locking_processes(path): which processes hold the file (Restart Manager - the same API the
+  Windows installer uses to say "close these programs"). Thanks to it we know EXACTLY what to close.
 
-Na innych systemach: open_shared = zwykle open(), locking_processes = [].
+On other systems: open_shared = plain open(), locking_processes = [].
 """
 
 from __future__ import annotations
@@ -37,7 +37,7 @@ def _kernel32():
 
 
 def open_shared(path: str | os.PathLike):
-    """Plik do odczytu binarnego, ktory nie blokuje innych procesow i nie jest przez nie blokowany."""
+    """A file for binary reading that neither blocks other processes nor is blocked by them."""
     if not IS_WINDOWS:
         return open(path, "rb")
     import ctypes
@@ -57,7 +57,7 @@ def open_shared(path: str | os.PathLike):
 
 
 def locking_processes(path: str | os.PathLike) -> list[tuple[int, str]]:
-    """(pid, nazwa programu) procesow, ktore maja plik otwarty. Pusta lista, gdy nie da sie sprawdzic."""
+    """(pid, program name) of processes that have the file open. Empty list when it cannot be checked."""
     if not IS_WINDOWS:
         return []
     try:

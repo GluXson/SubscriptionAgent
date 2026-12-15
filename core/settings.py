@@ -1,6 +1,6 @@
-"""Ustawienia z config/settings.toml z domyslnymi wartosciami.
+"""Settings from config/settings.toml with default values.
 
-Zmienne srodowiskowe SUBAGENT_LLM_MODE, SUBAGENT_LLM_BASE_URL i SUBAGENT_UI_WINDOW nadpisuja plik.
+The environment variables SUBAGENT_LLM_MODE, SUBAGENT_LLM_BASE_URL and SUBAGENT_UI_WINDOW override the file.
 """
 
 from __future__ import annotations
@@ -45,7 +45,7 @@ class HistorySettings(BaseModel):
     rare_max_visits: int = 2
     billing_keywords: list[str] = Field(default_factory=lambda: [
         "account", "billing", "subscription", "membership", "manage", "payment", "plan",
-        "konto", "abonament", "subskrypcja", "platnosci",
+        "my-account", "renew", "upgrade",
     ])
 
 

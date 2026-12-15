@@ -1,4 +1,4 @@
-"""Interaktywne karty w strumieniu czatu. Kazda funkcja buduje karte i wywoluje `done(wynik)` dokladnie raz."""
+"""Interactive cards in the chat stream. Each function builds a card and calls `done(result)` exactly once."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from core.catalog import plan_period
 from core.models import Candidate, Subscription
 from ui.components.money import money_input, parse_amount
 
-PERIODS = {"monthly": "miesięcznie", "yearly": "rocznie"}
+PERIODS = {"monthly": "monthly", "yearly": "yearly"}
 
 
 def lock(card) -> None:
@@ -19,33 +19,33 @@ def lock(card) -> None:
 
 
 def checklist_card(candidates: list[Candidate], done: Callable[[list[Subscription]], None]) -> None:
-    """Tylko 'czy placisz' - kwoty i plany uzupelnia sie potem na liscie."""
+    """Only 'do you pay' - amounts and plans are filled in later on the list."""
     checks = []
     with ui.card().classes("w-full") as card:
-        ui.label("Zaznacz strony, za które płacisz:").classes("font-semibold")
+        ui.label("Tick the sites you pay for:").classes("font-semibold")
         for candidate in candidates:
             with ui.row().classes("items-center gap-2"):
                 checks.append((candidate, ui.checkbox(candidate.name)))
-                ui.label(f"{candidate.reason} · {candidate.visits} wizyt").classes("text-xs muted")
+                ui.label(f"{candidate.reason} · {candidate.visits} visits").classes("text-xs muted")
 
         def submit():
             chosen = [Subscription(
                 name=c.name, price=None, contract=c.contract, service_id=c.service_id,
                 site=c.key, source="history", confidence=0.9, usage=c.usage,
-                notes=["Potwierdzona przez Ciebie – uzupełnij plan i kwotę."],
+                notes=["Confirmed by you - fill in the plan and amount."],
             ) for c, check in checks if check.value]
             lock(card)
             done(chosen)
 
         with ui.row().classes("gap-2"):
-            ui.button("Zatwierdź", on_click=submit).props("unelevated no-caps").classes("grad")
+            ui.button("Confirm", on_click=submit).props("unelevated no-caps").classes("grad")
 
 
 def browser_choice_card(options: list, done: Callable[[tuple[str, str | None]], None]) -> None:
-    """Lista przegladarek do eksportu: domyslna podpisana "(domyślna)", zaznaczona jest dokladnie jedna.
-    done(("export", nazwa) | ("files", None) | ("skip", None))."""
+    """List of browsers for export: the default one is labelled "(default)", exactly one is selected.
+    done(("export", name) | ("files", None) | ("skip", None))."""
     with ui.card().classes("w-full") as card:
-        ui.label("Z której przeglądarki pobrać historię?").classes("font-semibold")
+        ui.label("Which browser should I get the history from?").classes("font-semibold")
         selected = next((o.name for o in options if o.selected), options[0].name)
         radio = ui.radio({o.name: o.label for o in options}, value=selected).props("color=green")
 
@@ -54,19 +54,19 @@ def browser_choice_card(options: list, done: Callable[[tuple[str, str | None]], 
             done((action, radio.value if action == "export" else None))
 
         with ui.row().classes("gap-2"):
-            ui.button("Pobierz historię", on_click=lambda: finish("export")).props("unelevated no-caps").classes("grad")
-            ui.button("Odczytaj z plików (Chrome, Firefox, Opera…)", on_click=lambda: finish("files")) \
+            ui.button("Get history", on_click=lambda: finish("export")).props("unelevated no-caps").classes("grad")
+            ui.button("Read from files (Chrome, Firefox, Opera…)", on_click=lambda: finish("files")) \
                 .props("outline no-caps color=green")
-            ui.button("Pomiń historię", on_click=lambda: finish("skip")).props("flat no-caps")
+            ui.button("Skip history", on_click=lambda: finish("skip")).props("flat no-caps")
 
 
 def manual_dialog(prefill: list[Subscription] | None = None, note: str = "") -> ui.dialog:
-    """Okno dialogowe: kilka subskrypcji naraz. `await dialog` zwraca liste (pusta = pominieto).
-    prefill: wiersze wpisane z gory (wersja demo), note: dodatkowa informacja pod tytulem."""
+    """Dialog: several subscriptions at once. `await dialog` returns a list (empty = skipped).
+    prefill: prefilled rows (demo version), note: extra information below the title."""
     rows: list[dict] = []
     with ui.dialog().props("persistent") as dialog, ui.card().classes("w-[920px] max-w-[95vw] gap-2"):
-        ui.label("Dodaj subskrypcje ręcznie").classes("text-lg font-semibold grad-text")
-        ui.label("Wpisz kilka naraz. Puste wiersze są pomijane.").classes("text-xs muted")
+        ui.label("Add subscriptions manually").classes("text-lg font-semibold grad-text")
+        ui.label("Enter several at once. Empty rows are skipped.").classes("text-xs muted")
         if note:
             ui.label(note).classes("notice notice-info")
         container = ui.column().classes("w-full gap-1")
@@ -76,13 +76,13 @@ def manual_dialog(prefill: list[Subscription] | None = None, note: str = "") -> 
                 with ui.row().classes("items-center gap-2 no-wrap") as row:
                     entry = {
                         "row": row,
-                        "name": ui.input("Usługa", value=value.name if value else "").classes("w-60"),
-                        "plan": ui.input("Plan (opcjonalnie)", value=(value.plan or "") if value else "")
+                        "name": ui.input("Service", value=value.name if value else "").classes("w-60"),
+                        "plan": ui.input("Plan (optional)", value=(value.plan or "") if value else "")
                         .classes("w-48"),
-                        "price": money_input(value.price if value else None, label="Kwota", required=False)
+                        "price": money_input(value.price if value else None, label="Amount", required=False)
                         .classes("w-32"),
                         "period": ui.select(PERIODS, value=value.period if value else "monthly",
-                                            label="Okres rozliczeń").classes("w-40"),
+                                            label="Billing period").classes("w-40"),
                     }
 
                     def on_plan(e, period=entry["period"]):
@@ -92,7 +92,7 @@ def manual_dialog(prefill: list[Subscription] | None = None, note: str = "") -> 
 
                     entry["plan"].on_value_change(on_plan)
                     ui.button(icon="close", on_click=lambda e=entry: remove_row(e)).props("flat round dense") \
-                        .tooltip("Usuń wiersz")
+                        .tooltip("Remove row")
                 rows.append(entry)
 
         def remove_row(entry):
@@ -107,7 +107,7 @@ def manual_dialog(prefill: list[Subscription] | None = None, note: str = "") -> 
                     continue
                 amount = parse_amount(entry["price"].value)
                 if not amount or amount <= 0:
-                    ui.notify(f"Podaj kwotę dla: {name}", type="warning")
+                    ui.notify(f"Enter the amount for: {name}", type="warning")
                     return
                 result.append(Subscription(
                     name=name, price=amount,
@@ -119,10 +119,10 @@ def manual_dialog(prefill: list[Subscription] | None = None, note: str = "") -> 
         for value in prefill or [None]:
             add_row(value)
         with ui.row().classes("w-full gap-2 pt-2"):
-            ui.button("Kolejna pozycja", icon="add", on_click=lambda: add_row()).props("flat no-caps color=green")
+            ui.button("Another item", icon="add", on_click=lambda: add_row()).props("flat no-caps color=green")
             ui.space()
-            ui.button("Pomiń", on_click=lambda: dialog.submit([])).props("outline no-caps color=grey-5")
-            ui.button("Dodaj", icon="playlist_add", on_click=submit).props("unelevated no-caps").classes("grad")
+            ui.button("Skip", on_click=lambda: dialog.submit([])).props("outline no-caps color=grey-5")
+            ui.button("Add", icon="playlist_add", on_click=submit).props("unelevated no-caps").classes("grad")
     dialog.open()
     return dialog
 
@@ -130,16 +130,16 @@ def manual_dialog(prefill: list[Subscription] | None = None, note: str = "") -> 
 def upload_card(save: Callable[[str, bytes], Path], done: Callable[[list[Path]], None]) -> None:
     saved: list[Path] = []
     with ui.card().classes("w-full") as card:
-        ui.label("Wgraj faktury PDF, zdjęcia lub zrzuty ekranu (także z telefonu i Messengera).") \
+        ui.label("Upload PDF invoices, photos or screenshots (also from your phone and Messenger).") \
             .classes("font-semibold")
-        ui.label("Obsługiwane: PDF, JPG, PNG, HEIC, WEBP. Możesz wybrać kilka plików naraz.") \
+        ui.label("Supported: PDF, JPG, PNG, HEIC, WEBP. You can select several files at once.") \
             .classes("text-xs muted")
         info = ui.label("").classes("text-sm muted")
 
         async def on_upload(e):
             saved.append(save(e.file.name, await e.file.read()))
             info.text = "Wgrane: " + ", ".join(p.name.split("_", 2)[-1] for p in saved)
-            read_button.text = f"Odczytaj ({len(saved)})"
+            read_button.text = f"Read ({len(saved)})"
             read_button.enable()
 
         ui.upload(on_upload=on_upload, multiple=True, auto_upload=True) \
@@ -150,19 +150,19 @@ def upload_card(save: Callable[[str, bytes], Path], done: Callable[[list[Path]],
             done(result)
 
         with ui.row().classes("gap-2"):
-            read_button = ui.button("Odczytaj", icon="document_scanner", on_click=lambda: finish(list(saved))) \
+            read_button = ui.button("Read", icon="document_scanner", on_click=lambda: finish(list(saved))) \
                 .props("unelevated no-caps").classes("grad")
             read_button.disable()
-            ui.button("Pomiń", on_click=lambda: finish([])).props("outline no-caps color=grey-5")
+            ui.button("Skip", on_click=lambda: finish([])).props("outline no-caps color=grey-5")
 
 
 def demo_upload_card(file_name: str, pages: list[Path], done: Callable[[list[str]], None]) -> None:
-    """Wersja demo: karta wgrywania z juz dolaczonym przykladowym plikiem i podgladem stron
-    (klikniecie strony powieksza ja). done([nazwa pliku]) po "Odczytaj"."""
+    """Demo version: an upload card with a sample file already attached and a page preview
+    (clicking a page enlarges it). done([file name]) after "Read"."""
     with ui.card().classes("w-full") as card:
-        ui.label("Wgraj faktury PDF, zdjęcia lub zrzuty ekranu (także z telefonu i Messengera).") \
+        ui.label("Upload PDF invoices, photos or screenshots (also from your phone and Messenger).") \
             .classes("font-semibold")
-        ui.label("Wersja demo: dołączyłem przykładowy wyciąg z banku (mock) – skan, wrzesień–listopad 2026.") \
+        ui.label("Demo version: I attached a sample bank statement (mock) - a scan, September-November 2026.") \
             .classes("text-xs muted")
         if pages:
             with ui.row().classes("gap-3 py-1"):
@@ -170,8 +170,8 @@ def demo_upload_card(file_name: str, pages: list[Path], done: Callable[[list[str
                     with ui.column().classes("items-center gap-1"):
                         ui.image(page).classes("w-36 rounded cursor-pointer border border-gray-600") \
                             .on("click", lambda p=page, n=number: _page_preview(p, n, len(pages))) \
-                            .tooltip("Kliknij, żeby powiększyć")
-                        ui.label(f"strona {number}").classes("text-[11px] muted")
+                            .tooltip("Click to enlarge")
+                        ui.label(f"page {number}").classes("text-[11px] muted")
         with ui.row().classes("items-center gap-2"):
             ui.icon("picture_as_pdf").classes("text-red-400 text-xl")
             ui.label(f"Wgrane: {file_name}").classes("text-sm")
@@ -180,13 +180,13 @@ def demo_upload_card(file_name: str, pages: list[Path], done: Callable[[list[str
             lock(card)
             done([file_name])
 
-        ui.button("Odczytaj (1)", icon="document_scanner", on_click=finish).props("unelevated no-caps").classes("grad")
+        ui.button("Read (1)", icon="document_scanner", on_click=finish).props("unelevated no-caps").classes("grad")
 
 
 def _page_preview(page: Path, number: int, total: int) -> None:
     with ui.dialog() as dialog, ui.card().classes("w-[820px] max-w-[95vw] gap-2"):
         with ui.row().classes("w-full items-center"):
-            ui.label(f"Wyciąg – strona {number}/{total}").classes("font-semibold")
+            ui.label(f"Statement - page {number}/{total}").classes("font-semibold")
             ui.space()
             ui.button(icon="close", on_click=dialog.close).props("flat round dense")
         ui.image(page).classes("w-full rounded")
@@ -195,11 +195,11 @@ def _page_preview(page: Path, number: int, total: int) -> None:
 
 
 def sliders_card(questions, levels: list[str], done: Callable[[dict[str, float]], None]) -> None:
-    """Kazdy suwak ma 5 pozycji: -1, -0,5, 0 (obojetne), +0,5, +1."""
+    """Each slider has 5 positions: -1, -0.5, 0 (neutral), +0.5, +1."""
     sliders = {}
     steps = len(levels) // 2
     with ui.card().classes("w-full gap-4") as card:
-        ui.label("Ustaw, na co mam zwracać uwagę").classes("font-semibold")
+        ui.label("Set what I should pay attention to").classes("font-semibold")
         for question in questions:
             with ui.column().classes("w-full gap-0"):
                 ui.label(question.question).classes("text-sm font-medium")
@@ -222,4 +222,4 @@ def sliders_card(questions, levels: list[str], done: Callable[[dict[str, float]]
             lock(card)
             done({key: slider.value / steps for key, slider in sliders.items()})
 
-        ui.button("Zatwierdź", on_click=submit).props("unelevated no-caps").classes("grad")
+        ui.button("Confirm", on_click=submit).props("unelevated no-caps").classes("grad")

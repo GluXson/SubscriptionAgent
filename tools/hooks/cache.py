@@ -1,4 +1,4 @@
-"""Cache wynikow tooli z CACHEABLE = True (cache/tools/<tool>/<hash>.json)."""
+"""Cache of results of tools with CACHEABLE = True (cache/tools/<tool>/<hash>.json)."""
 
 from __future__ import annotations
 

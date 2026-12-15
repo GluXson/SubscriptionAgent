@@ -1,0 +1,25 @@
+{
+  "description": "Fixed, fictional evaluation case. All services and their terms are invented for testing.",
+  "today": "2026-12-01",
+  "subscriptions": [
+    {"name": "StreamFlix", "price": "49.00", "period": "monthly", "currency": "PLN", "plan": "Standard",
+     "category": "video streaming", "contract": "monthly", "last_used": "2026-11-29"},
+    {"name": "CineMax+", "price": "37.99", "period": "monthly", "currency": "PLN", "plan": "Basic",
+     "category": "video streaming", "contract": "monthly", "last_used": "2026-09-28"},
+    {"name": "TuneBox", "price": "23.99", "period": "monthly", "currency": "PLN", "plan": "Individual",
+     "category": "music streaming", "contract": "monthly", "last_used": "2026-11-30"},
+    {"name": "CloudVault", "price": "99.00", "period": "yearly", "currency": "PLN", "plan": "200 GB",
+     "category": "cloud storage", "contract": "annual", "last_used": "2026-11-15"},
+    {"name": "FitPulse", "price": "59.00", "period": "monthly", "currency": "PLN", "plan": "Premium",
+     "category": "fitness app", "contract": "annual_with_penalty", "last_used": "2026-10-02"},
+    {"name": "NewsDaily", "price": "19.99", "period": "monthly", "currency": "PLN", "plan": "Digital",
+     "category": "news", "contract": "monthly", "last_used": "2026-11-27"}
+  ],
+  "terms": {
+    "StreamFlix": "streamflix.md",
+    "CineMax+": "cinemax.md",
+    "TuneBox": "tunebox.md",
+    "CloudVault": "cloudvault.md",
+    "FitPulse": "fitpulse.md"
+  }
+}

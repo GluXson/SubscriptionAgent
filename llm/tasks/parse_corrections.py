@@ -1,4 +1,4 @@
-"""Zadanie LLM: poprawki do zestawienia wpisane tekstem -> lista zmian (update / remove / add)."""
+"""LLM task: corrections to the summary typed as text -> a list of changes (update / remove / add)."""
 
 from __future__ import annotations
 
@@ -42,14 +42,14 @@ class ParseCorrections(LLMTask[CorrectionsInput, CorrectionsOutput]):
         numbers = numbers_in(inp.text)
         for change in out.changes:
             if change.action in {"update", "remove"} and match_name(change.name, names) is None:
-                problems.append(f"'{change.name}' nie ma na liscie subskrypcji.")
+                problems.append(f"'{change.name}' is not on the subscription list.")
             if change.action == "add" and change.price is None:
-                problems.append(f"Dla dodania '{change.name}' potrzebna jest cena.")
+                problems.append(f"Adding '{change.name}' requires a price.")
             if change.price is not None and Decimal(str(change.price)).normalize() not in numbers:
-                problems.append(f"Cena {change.price} nie wystepuje w wiadomosci uzytkownika.")
+                problems.append(f"Price {change.price} does not occur in the user's message.")
             words = YEARLY_WORDS if change.period == "yearly" else MONTHLY_WORDS
             if change.period is not None and not words.search(fold(f"{inp.text} {change.plan or ''}")):
-                problems.append(f"{change.name}: okres {change.period} nie wynika z wiadomosci - podaj null.")
+                problems.append(f"{change.name}: period {change.period} does not follow from the message - give null.")
             if change.action == "update" and change.price is None and change.period is None and not change.plan:
-                problems.append(f"{change.name}: update bez zadnej zmiany - podaj cene, okres albo plan.")
+                problems.append(f"{change.name}: update without any change - give a price, period or plan.")
         return problems

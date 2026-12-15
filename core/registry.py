@@ -1,13 +1,13 @@
-"""Rejestr tooli: wykrywa moduly w tools/scripts i wywoluje je przez hooki.
+"""Tool registry: discovers modules in tools/scripts and calls them through hooks.
 
-Kontrakt kazdego toola (plik tools/scripts/<nazwa>.py lub pakiet <nazwa>/):
+Contract of every tool (file tools/scripts/<name>.py or package <name>/):
 
-    NAME = "solver"          # == nazwa pliku
-    LABEL = "Wybor zestawu"  # tekst dla uzytkownika (postep w UI)
-    CRITICAL = True          # nieudany test -> program sie nie uruchamia
-    CACHEABLE = False        # opcjonalnie: wynik zapisywany w cache/tools
-    USES_LLM = False         # opcjonalnie: klucz cache zalezy od modelu
-    VERSION = "1"            # opcjonalnie: zmiana uniewaznia cache
+    NAME = "solver"          # == file name
+    LABEL = "Pick a set"     # text for the user (progress in the UI)
+    CRITICAL = True          # failed test -> the program does not start
+    CACHEABLE = False        # optional: result stored in cache/tools
+    USES_LLM = False         # optional: cache key depends on the model
+    VERSION = "1"            # optional: a change invalidates the cache
     class Input(BaseModel): ...
     class Output(BaseModel): ...
     def run(inp: Input) -> Output: ...
@@ -67,9 +67,9 @@ class Registry:
             module = importlib.import_module(f"{self.package}.{info.name}")
             missing = [attr for attr in REQUIRED if not hasattr(module, attr)]
             if missing:
-                raise ToolError(info.name, f"brak elementow kontraktu: {', '.join(missing)}")
+                raise ToolError(info.name, f"missing contract elements: {', '.join(missing)}")
             if module.NAME != info.name:
-                raise ToolError(info.name, f"NAME={module.NAME!r} rozni sie od nazwy pliku")
+                raise ToolError(info.name, f"NAME={module.NAME!r} differs from the file name")
             specs[info.name] = ToolSpec(
                 name=module.NAME,
                 label=module.LABEL,
@@ -92,7 +92,7 @@ class Registry:
         try:
             return self.specs()[name]
         except KeyError:
-            raise ToolError(name, "nieznany tool") from None
+            raise ToolError(name, "unknown tool") from None
 
     def enabled(self, name: str) -> bool:
         return name in self.specs() and name not in self.disabled
@@ -106,7 +106,7 @@ class Registry:
 
         spec = self.get(name)
         if name in self.disabled:
-            raise ToolDisabled(name, f"wylaczony: {self.disabled[name]}")
+            raise ToolDisabled(name, f"disabled: {self.disabled[name]}")
 
         ctx = HookContext(spec=spec, kwargs=kwargs, input_obj=input)
         try:
@@ -131,7 +131,7 @@ class Registry:
             raise ToolError(name, f"{type(error).__name__}: {error}") from error
 
     async def acall(self, name: str, input: BaseModel | dict | None = None, /, **kwargs: Any) -> Any:
-        """Wersja dla UI: wykonuje tool w watku, zeby nie blokowac interfejsu."""
+        """UI version: runs the tool in a thread so the interface is not blocked."""
         return await asyncio.to_thread(self.call, name, input, **kwargs)
 
 

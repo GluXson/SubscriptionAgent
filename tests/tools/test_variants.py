@@ -1,4 +1,4 @@
-"""Testy variants: zawsze dwa warianty w stalej kolejnosci."""
+"""variants tests: always two variants in a fixed order."""
 
 from _helpers import ASSESSMENT, preferences, scored, user_case
 
@@ -21,4 +21,4 @@ def test_two_variants_even_when_nothing_to_cut():
     items = scored([sub("A", 10, 1, active_90=50)], prefs)
     selections = tools.call("solver", items=items, preferences=prefs, groups=[]).selections
     out = tools.call("variants", selections=selections, preferences=prefs)
-    assert len(out.variants) == 2 and "takie same" in out.reason
+    assert len(out.variants) == 2 and "the same" in out.reason

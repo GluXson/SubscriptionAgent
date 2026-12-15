@@ -1,10 +1,10 @@
-# --- Srodowisko ---
+# --- Environment ---
 runtime/
 .venv/
 venv/
 .python-build/
 
-# --- Modele AI - gdziekolwiek leza ---
+# --- AI models - wherever they are ---
 models/
 blobs/
 manifests/
@@ -18,7 +18,7 @@ manifests/
 *.bin
 Modelfile
 
-# --- Niedokonczone i tymczasowe pobierania ---
+# --- Unfinished and temporary downloads ---
 *.part
 *.part.json
 *-partial
@@ -29,21 +29,24 @@ ollama-*.zip
 ollama-*.tgz
 ollama-*.tar.zst
 
-# --- Dane uzytkownika, cache i logi - nigdy do repozytorium ---
-data/
-cache/
-logs/
+# --- User data, cache and runtime logs - never in the repository (root folders only) ---
+/data/
+/cache/
+/logs/
+# agent traces from the app and ad-hoc CLI runs contain personal data; evaluation traces are committed
+/traces/app/
+/traces/cli/
 *.log
 ready.flag
 history_report.txt
 .nicegui/
 
-# --- Zbudowany launcher ---
+# --- Built launcher ---
 *.exe
 *.spec
 build/
 dist/
-# plik wykonywalny
+# executable
 SubscriptionAgent
 !SubscriptionAgent/
 
@@ -60,7 +63,7 @@ __pycache__/
 .coverage.*
 htmlcov/
 
-# --- Edytory ---
+# --- Editors ---
 .idea/
 .vscode/
 *.swp
@@ -74,8 +77,9 @@ ehthumbs.db
 $RECYCLE.BIN/
 .DS_Store
 
-# --- Lokalne ustawienia i sekrety ---
+# --- Local settings and secrets ---
 .env
 .env.*
+!.env.example
 *.local.toml
 .toml

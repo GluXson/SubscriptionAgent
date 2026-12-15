@@ -1,21 +1,21 @@
-"""Odczyt historii przegladarek (Chrome, Edge, Brave, Opera, Vivaldi, Yandex, Arc, Firefox i pochodne).
+"""Browser history reader (Chrome, Edge, Brave, Opera, Vivaldi, Yandex, Arc, Firefox and derivatives).
 
-Jak to dziala:
-1. Wykrywanie baz: sciezki z config/settings.toml (z * w nazwach) + glebokie przeszukanie katalogow
-   aplikacji uzytkownika (AppData / ~/.config / Library). Zrodla z przeszukania, ktorych nie da sie
-   przypisac do znanej przegladarki, sa oznaczone jako obce (foreign) - ich bledy nie blokuja przebiegu.
-2. Kopia pliku + -wal + -journal surowym odczytem z pelnym wspoldzieleniem (FILE_SHARE_READ|WRITE|DELETE).
-   shutil.copy2 w Pythonie 3.12 na Windows uzywa CopyFile2, ktore na pliku otwartym przez przegladarke
-   konczy sie WinError 32. Zerowany moze byc tylko region blokad SQLite (strona od 0x40000000) -
-   kazda inna blokada zakresu to blad i ponowienie.
-3. Kopia jest otwierana zwyklym sqlite3.connect (SQLite odtwarza WAL/journal na kopii), a cale zapytanie
-   wykonuje sie w petli ponowien (do 3 razy). Potem: kopia przez API SQLite (mode=ro), odczyt immutable=1.
-4. Blokada = tylko winerror 32/33 albo "database is locked". Wtedy Restart Manager (Windows) mowi,
-   KTORY proces trzyma plik. Kazdy inny blad to zwykly blad odczytu - zamykanie przegladarki nic nie da.
-5. Pomijane sa wizyty, ktorych uzytkownik nie widzial: ramki (subframe), posrednie przekierowania,
-   osadzenia i pobrania. Zapisujemy tylko host i sciezke (bez parametrow zapytania).
-6. Kopie w cache/history sa usuwane w finally, a osierocone - na poczatku kazdego odczytu.
-7. Kazdy plik ma raport (rozmiar, metoda, proby, blad, kto blokuje) - logs/history_report.txt.
+How it works:
+1. Database discovery: paths from config/settings.toml (with * in names) + a deep search of the user's
+   application directories (AppData / ~/.config / Library). Sources found by the search that cannot be
+   attributed to a known browser are marked as foreign - their errors do not block the flow.
+2. The file + -wal + -journal are copied with a raw read with full sharing (FILE_SHARE_READ|WRITE|DELETE).
+   shutil.copy2 in Python 3.12 on Windows uses CopyFile2, which fails with WinError 32 on a file opened
+   by the browser. Only the SQLite lock region (the page from 0x40000000) may be zero-filled -
+   any other range lock is an error and triggers a retry.
+3. The copy is opened with a plain sqlite3.connect (SQLite replays the WAL/journal on the copy), and the whole query
+   runs in a retry loop (up to 3 times). Then: a copy through the SQLite API (mode=ro), an immutable=1 read.
+4. A lock = only winerror 32/33 or "database is locked". Then the Restart Manager (Windows) tells
+   WHICH process holds the file. Any other error is a plain read error - closing the browser will not help.
+5. Visits the user did not see are skipped: frames (subframe), intermediate redirects,
+   embeds and downloads. Only the host and path are stored (no query parameters).
+6. Copies in cache/history are removed in finally, and orphaned ones - at the start of every read.
+7. Every file has a report (size, method, attempts, error, who locks it) - logs/history_report.txt.
 """
 
 from __future__ import annotations
@@ -42,7 +42,7 @@ from tools.hooks.progress import report
 from tools.scripts._windows import ERROR_LOCK_VIOLATION, ERROR_SHARING_VIOLATION, locking_processes, open_shared
 
 NAME = "browser_history"
-LABEL = "Odczyt historii przeglądarek"
+LABEL = "Browser history reader"
 CRITICAL = True
 
 CHROMIUM_EPOCH = datetime(1601, 1, 1, tzinfo=timezone.utc)
@@ -122,7 +122,7 @@ SKIP_DIRS = {"cache", "code cache", "gpucache", "temp", "tmp", "crashpad", "cras
 
 
 def _segments(path: Path) -> list[str]:
-    """Segmenty sciezki ponizej katalogu domowego (nazwa uzytkownika nie bierze udzialu w dopasowaniu)."""
+    """Path segments below the home directory (the user name does not take part in matching)."""
     try:
         path = path.relative_to(Path.home())
     except ValueError:
@@ -190,7 +190,7 @@ def scan_roots() -> list[Path]:
 
 
 def deep_scan(roots: list[Path], max_depth: int = 8, budget_s: float = 6.0) -> list[Source]:
-    """Szuka plikow History (profil Chromium) i places.sqlite (profil Firefoksa) w katalogach aplikacji."""
+    """Looks for History files (Chromium profile) and places.sqlite (Firefox profile) in application directories."""
     found: list[Source] = []
     deadline = time.monotonic() + budget_s
     stack = [(root, 0) for root in roots]
@@ -254,7 +254,7 @@ def _query(connection: sqlite3.Connection, kind: str) -> str:
 
 
 def seen_by_user(kind: str, value: int | None) -> bool:
-    """False dla wizyt, ktorych uzytkownik nie ogladal: ramki, posrednie przekierowania, osadzenia, pobrania."""
+    """False for visits the user did not view: frames, intermediate redirects, embeds, downloads."""
     if value is None:
         return True
     if kind == "firefox":
@@ -278,7 +278,7 @@ def _from_raw_time(kind: str, raw: int) -> datetime:
 
 
 def is_lock_error(error: BaseException) -> bool:
-    """Blokada pliku przez inny proces: tylko wtedy ma sens Restart Manager i zamykanie przegladarki."""
+    """File locked by another process: only then do the Restart Manager and closing the browser make sense."""
     if getattr(error, "winerror", None) in (ERROR_SHARING_VIOLATION, ERROR_LOCK_VIOLATION):
         return True
     return isinstance(error, sqlite3.OperationalError) and "database is locked" in str(error).lower()
@@ -300,11 +300,11 @@ def _in_lock_region(start: int, length: int) -> bool:
 
 
 def shared_copy(src: Path, dst: Path) -> None:
-    """Kopia bajt po bajcie z pelnym wspoldzieleniem.
+    """Byte-by-byte copy with full sharing.
 
-    Dzialajaca przegladarka blokuje (LockFileEx) bajty blokad SQLite od 0x40000000 - strona z nimi
-    nie zawiera danych. Gdy odczyt fragmentu sie nie uda, fragment jest czytany po 4 KB od dokladnej
-    pozycji; zerami wypelniane sa tylko bloki w regionie blokad SQLite, kazda inna blokada to blad.
+    A running browser locks (LockFileEx) the SQLite lock bytes from 0x40000000 - the page holding them
+    contains no data. When reading a chunk fails, the chunk is read in 4 KB blocks from the exact
+    position; only blocks in the SQLite lock region are zero-filled, any other lock is an error.
     """
     try:
         source = open_shared(src)
@@ -365,8 +365,8 @@ def _run_query(connection: sqlite3.Connection, kind: str, since_raw: int) -> lis
 
 
 def _fetch(db: Path, kind: str, since_raw: int, attempts: list[str]) -> tuple[list[tuple], str]:
-    """Wszystkie wiersze z kopii bazy. Kolejno: kopia wspoldzielona (do 3 prob - przegladarka moze akurat
-    pisac), kopia przez API SQLite, odczyt 'immutable'. Polaczenia sa zawsze zamykane, a kopie usuwane."""
+    """All rows from a copy of the database. In order: shared copy (up to 3 attempts - the browser may be
+    writing right now), a copy through the SQLite API, an 'immutable' read. Connections are always closed and copies removed."""
     errors: list[BaseException] = []
     for attempt in range(3):
         folder = _new_copy_dir()
@@ -374,11 +374,11 @@ def _fetch(db: Path, kind: str, since_raw: int, attempts: list[str]) -> tuple[li
         try:
             connection = sqlite3.connect(_copy_with_sidecars(db, folder))
             rows = _run_query(connection, kind, since_raw)
-            attempts.append("kopia współdzielona: OK")
-            return rows, "kopia współdzielona"
+            attempts.append("shared copy: OK")
+            return rows, "shared copy"
         except (OSError, sqlite3.Error) as error:
             errors.append(error)
-            attempts.append(f"kopia współdzielona: {type(error).__name__}: {error}")
+            attempts.append(f"shared copy: {type(error).__name__}: {error}")
             if is_lock_error(error):
                 break
             if attempt < 2:
@@ -396,11 +396,11 @@ def _fetch(db: Path, kind: str, since_raw: int, attempts: list[str]) -> tuple[li
         backup = sqlite3.connect(folder / db.name)
         source.backup(backup)
         rows = _run_query(backup, kind, since_raw)
-        attempts.append("kopia przez SQLite: OK")
-        return rows, "kopia przez SQLite"
+        attempts.append("copy through SQLite: OK")
+        return rows, "copy through SQLite"
     except sqlite3.Error as error:
         errors.append(error)
-        attempts.append(f"kopia przez SQLite: {type(error).__name__}: {error}")
+        attempts.append(f"copy through SQLite: {type(error).__name__}: {error}")
     finally:
         for connection in (source, backup):
             if connection is not None:
@@ -411,11 +411,11 @@ def _fetch(db: Path, kind: str, since_raw: int, attempts: list[str]) -> tuple[li
     try:
         connection = sqlite3.connect(f"{uri}?immutable=1", uri=True)
         rows = _run_query(connection, kind, since_raw)
-        attempts.append("odczyt bezpośredni: OK")
-        return rows, "odczyt bezpośredni"
+        attempts.append("direct read: OK")
+        return rows, "direct read"
     except sqlite3.Error as error:
         errors.append(error)
-        attempts.append(f"odczyt bezpośredni: {type(error).__name__}: {error}")
+        attempts.append(f"direct read: {type(error).__name__}: {error}")
     finally:
         if connection is not None:
             connection.close()
@@ -425,7 +425,7 @@ def _fetch(db: Path, kind: str, since_raw: int, attempts: list[str]) -> tuple[li
 def _read(source: Source, since: datetime, report_out: SourceReport) -> list[Visit]:
     db = Path(source.path)
     if not db.is_file():
-        raise FileNotFoundError(f"brak pliku {db}")
+        raise FileNotFoundError(f"missing file {db}")
     try:
         stat = db.stat()
         report_out.size_mb = round(stat.st_size / 1_048_576, 1)
@@ -458,7 +458,7 @@ def _read(source: Source, since: datetime, report_out: SourceReport) -> list[Vis
 
 
 def clean_orphans() -> None:
-    """Usuwa kopie baz pozostale po przerwanym odczycie (np. po awarii aplikacji)."""
+    """Removes database copies left over after an interrupted read (e.g. after an application crash)."""
     folder = paths.cache / "history"
     if folder.is_dir():
         for item in folder.iterdir():
@@ -480,14 +480,14 @@ def run(inp: Input) -> Output:
     if inp.sources is not None:
         sources = inp.sources
     else:
-        report("Szukam historii przeglądarek…", NAME)
+        report("Looking for browser history…", NAME)
         sources, searched = discover_sources(inp.deep_scan)
 
     out = Output(searched=searched, since_days=since_days)
     if not sources:
-        out.errors.append("Nie znaleziono historii żadnej obsługiwanej przeglądarki.")
+        out.errors.append("No history of any supported browser was found.")
     for source in sources:
-        report(f"Czytam historię: {source.browser}", NAME)
+        report(f"Reading history: {source.browser}", NAME)
         stats = SourceReport(browser=source.browser, path=source.path, foreign=source.foreign)
         out.sources.append(stats)
         try:
@@ -503,16 +503,16 @@ def run(inp: Input) -> Output:
             log_event("history_source_error", browser=source.browser, path=source.path, locked=stats.locked,
                       foreign=source.foreign, error=stats.error, traceback=traceback.format_exc())
             if stats.locked:
-                who = f" (trzyma go: {', '.join(stats.locked_by)})" if stats.locked_by else ""
-                out.errors.append(f"{source.browser}: plik historii jest zablokowany przez inny proces{who}.")
+                who = f" (held by: {', '.join(stats.locked_by)})" if stats.locked_by else ""
+                out.errors.append(f"{source.browser}: the history file is locked by another process{who}.")
             else:
-                out.errors.append(f"{source.browser}: nie udało się odczytać historii ({stats.error}).")
+                out.errors.append(f"{source.browser}: could not read the history ({stats.error}).")
     _save_report(out)
     return out
 
 
 class Outcome(BaseModel):
-    """Co pokazac uzytkownikowi po odczycie: none | failed | partial | no_visits | ok."""
+    """What to show the user after reading: none | failed | partial | no_visits | ok."""
 
     state: Literal["none", "failed", "partial", "no_visits", "ok"]
     good: list[SourceReport] = Field(default_factory=list)
@@ -521,7 +521,7 @@ class Outcome(BaseModel):
 
 
 def outcome(out: Output) -> Outcome:
-    """Bledy nierozpoznanych aplikacji z glebokiego przeszukania sa pomijane, gdy cos innego sie odczytalo."""
+    """Errors of unrecognised applications from the deep search are skipped when something else was read."""
     good = [s for s in out.sources if not s.error]
     relevant = [s for s in out.sources if s.error and not (s.foreign and good)]
     locked = [s for s in relevant if s.locked]
@@ -539,28 +539,28 @@ def outcome(out: Output) -> Outcome:
 
 
 def report_text(out: Output, running: list[str] | None = None) -> str:
-    """Raport diagnostyczny (zwykly tekst) - do pokazania w czacie, skopiowania i zapisania w logs/."""
-    lines = [f"Raport odczytu historii – {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}",
+    """Diagnostic report (plain text) - to show in the chat, copy and save in logs/."""
+    lines = [f"History read report - {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}",
              f"System: {platform.platform()}, Python {platform.python_version()}"]
     if running is not None:
-        lines.append("Uruchomione przeglądarki: " + (", ".join(running) or "brak"))
+        lines.append("Running browsers: " + (", ".join(running) or "none"))
     if out.searched:
-        lines.append("Przeszukane katalogi: " + "; ".join(out.searched))
-    lines.append(f"Znalezione bazy historii: {len(out.sources)}, wizyt razem: {len(out.visits)}"
-                 + (f" (ostatnie {out.since_days} dni)" if out.since_days else ""))
+        lines.append("Searched directories: " + "; ".join(out.searched))
+    lines.append(f"History databases found: {len(out.sources)}, visits in total: {len(out.visits)}"
+                 + (f" (last {out.since_days} days)" if out.since_days else ""))
     for item in out.sources:
         lines.append("")
-        lines.append(f"* {item.browser}" + (" [nierozpoznana aplikacja]" if item.foreign else ""))
-        lines.append(f"  plik: {item.path}")
+        lines.append(f"* {item.browser}" + (" [unrecognised application]" if item.foreign else ""))
+        lines.append(f"  file: {item.path}")
         if item.size_mb is not None:
-            lines.append(f"  rozmiar: {item.size_mb} MB, zmieniony: {item.modified}")
-        lines.append(f"  wynik: {item.visits} wizyt" + (f", metoda: {item.method}" if item.method else "")
-                     + (f", pominięte wiersze: {item.skipped}" if item.skipped else "")
-                     + (f", pominięte ramki/przekierowania: {item.filtered}" if item.filtered else ""))
+            lines.append(f"  size: {item.size_mb} MB, modified: {item.modified}")
+        lines.append(f"  result: {item.visits} visits" + (f", method: {item.method}" if item.method else "")
+                     + (f", skipped rows: {item.skipped}" if item.skipped else "")
+                     + (f", skipped frames/redirects: {item.filtered}" if item.filtered else ""))
         if item.error:
-            lines.append(f"  błąd: {item.error}")
+            lines.append(f"  error: {item.error}")
         if item.locked:
-            lines.append("  zablokowany przez: " + (", ".join(f"{n}" for n in item.locked_by) or "nie ustalono")
+            lines.append("  locked by: " + (", ".join(f"{n}" for n in item.locked_by) or "not determined")
                          + (f" (PID {', '.join(map(str, item.locked_pids))})" if item.locked_pids else ""))
         for attempt in item.attempts:
             lines.append(f"  - {attempt}")
