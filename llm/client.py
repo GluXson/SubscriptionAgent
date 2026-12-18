@@ -22,6 +22,7 @@ class LLMError(RuntimeError):
 
 class LLMClient(Protocol):
     model: str
+    agent_model: str
     embed_model: str
     vision_model: str
 
@@ -48,6 +49,7 @@ class OllamaClient:
         self.base_url = base_url.rstrip("/")
         self.settings = settings or get_settings().llm
         self.model = self.settings.model
+        self.agent_model = self.settings.agent_model if self.settings.agent_model != "auto" else self.settings.model
         self.embed_model = self.settings.embed_model
         self.vision_model = self.settings.vision_model
         self._known: set[str] = set()
@@ -238,4 +240,5 @@ def fingerprint() -> str:
     client = _client
     if client is None:
         return "llm-off"
-    return f"{type(client).__name__}|{client.model}|{client.embed_model}|{client.vision_model}"
+    return (f"{type(client).__name__}|{client.model}|{getattr(client, 'agent_model', '')}|{client.embed_model}"
+            f"|{client.vision_model}")

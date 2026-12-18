@@ -3,7 +3,8 @@
 Order (from the most certain):
 1. Catalog: the site requires a subscription (e.g. Netflix)            -> straight to the summary,
 2. Catalog: the site also works for free (YouTube, Allegro Smart!) -> a question to the user,
-3. Frequently visited sites outside the catalog -> the model judges: paid service (question), shop with a paid
+3. Frequently visited sites outside the catalog -> the pipeline model judges, with RAG: every domain carries the most
+   similar known services retrieved from the catalog (core/rag.similar_services) as reference; paid service (question), shop with a paid
    programme (a question about the PROGRAMME, e.g. "Allegro Smart!"), ordinary site (skipped), don't know
    (a question only with traces of a plan in the URLs: subscription, premium, membership...),
 4. The rest -> skipped. Without the model - as "don't know".
@@ -15,6 +16,7 @@ from __future__ import annotations
 from pydantic import BaseModel
 
 from core.catalog import find_by_host
+from core.rag import similar_services
 from core.models import Candidate, Detection, DomainUsage, Subscription, UsageSummary
 from core.settings import get_settings
 from llm.tasks.classify_domains import ClassifyDomains, ClassifyDomainsInput, DomainInfo
@@ -95,7 +97,8 @@ def run(inp: Input) -> Detection:
         report(f"Checking {len(unknown)} unknown sites…", NAME)
         answer = ClassifyDomains().run(ClassifyDomainsInput(domains=[
             DomainInfo(domain=u.key, visits=u.visits, active_days=u.active_days, billing_paths=u.billing_paths,
-                       sample_paths=u.sample_paths[:8])
+                       sample_paths=u.sample_paths[:8],
+                       similar_known=similar_services(f"{u.key} " + " ".join(u.sample_paths[:5])))
             for u in unknown
         ]))
         verdicts = {v.domain: v for v in answer.value.domains} if answer.value else {}

@@ -55,6 +55,9 @@ class Step:
     detail: str = ""
 
 
+MODEL_KEYS = ("model", "agent_model", "vision_model", "embed_model")
+
+
 def _arch() -> str:
     machine = platform.machine().lower()
     return "arm64" if machine in {"arm64", "aarch64"} else "amd64"
@@ -105,14 +108,14 @@ class LocalRuntime:
         steps = [Step("engine", "Connection to the Ollama server" if mode == "external" else "Ollama engine")]
         if mode == "local":
             steps.append(Step("server", "Starting the model server"))
-        for key in ("model", "vision_model", "embed_model"):
+        for key in MODEL_KEYS:
             if getattr(self.settings, key):
                 steps.append(Step(key, self._label(key)))
         return steps
 
     def _label(self, key: str) -> str:
-        label = {"model": "Language model", "vision_model": "Model for invoices and photos",
-                 "embed_model": "Model for terms of service"}[key]
+        label = {"model": "Fast pipeline model", "agent_model": "Agent model",
+                 "vision_model": "Model for invoices and photos", "embed_model": "Model for terms of service"}[key]
         name = getattr(self.settings, key)
         return f"{label} ({'matched to hardware' if name == 'auto' else name})"
 
@@ -122,7 +125,7 @@ class LocalRuntime:
 
         self.settings = resolve(self.settings)
         for step in self.steps:
-            if step.key in ("model", "vision_model", "embed_model"):
+            if step.key in MODEL_KEYS:
                 step.label = self._label(step.key)
 
     def step(self, key: str) -> Step:
@@ -193,11 +196,13 @@ class LocalRuntime:
 
             self._resolve_models()
             client = OllamaClient(self.base_url, self.settings)
-            for key in ("model", "vision_model", "embed_model"):
+            for key in MODEL_KEYS:
                 name = getattr(self.settings, key)
-                if not name or (key == "vision_model" and name == self.settings.model):
-                    if name and key == "vision_model":
-                        self._step_set(key, "done", "same model as the main one")
+                same = {"vision_model": ("model", "agent_model"), "agent_model": ("model",)}.get(key, ())
+                twin = next((k for k in same if getattr(self.settings, k) == name), None)
+                if not name or twin:
+                    if name:
+                        self._step_set(key, "done", f"same model as the {'agent' if twin == 'agent_model' else 'pipeline'} one")
                     continue
                 current = key
                 self._set(State.PULLING)

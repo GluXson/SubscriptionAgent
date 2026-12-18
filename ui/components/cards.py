@@ -55,22 +55,31 @@ def variant_card(variant: Variant, index: int, total: int) -> None:
     """A variant as a flat list: what to remove and what to keep (with the whole service list), each with a reason."""
     selection = variant.selection
     with ui.card().classes("w-full h-full"):
-        ui.label(f"Variant {index + 1}: {selection.title}").classes("text-base font-semibold grad-text")
+        agent = selection.strategy.startswith("scenario")
+        ui.label(f"{'Scenario' if agent else 'Variant'} {index + 1}: {selection.title}").classes("text-base font-semibold grad-text")
+        if agent and variant.explanation:
+            ui.markdown(f"**Why:** {variant.explanation}").classes("text-sm")
         ui.label("Remove").classes("text-sm font-semibold text-red-400")
         _decision_rows(selection.decisions, "cancel")
         ui.label("Keep").classes("text-sm font-semibold text-green-400 mt-2")
         _decision_rows(selection.decisions, "keep")
         ui.label(f"Savings: {pln(selection.monthly_savings)} / month ({pln(selection.yearly_savings)} / year)") \
             .classes("font-semibold mt-2")
-        if variant.explanation:
+        if variant.explanation and not agent:
             ui.markdown(variant.explanation).classes("text-sm")
         verification = variant.verification
         if verification is not None:
             if variant.explanation_source == "llm" and verification.ok:
                 ui.badge("explanation verified", color="green").props("outline")
+            if verification.checks and verification.ok:
+                with ui.expansion("Checked by Python").classes("text-xs"):
+                    for check in verification.checks:
+                        ui.label(f"✓ {check}").classes("text-xs")
             elif verification.issues:
-                with ui.expansion("The model's text was rejected by verification - the fact-based version is shown").classes("text-xs"):
+                with ui.expansion("Review notes - the agent could not fix these" if agent else
+                                  "The model's text was rejected by verification - the fact-based version is shown").classes("text-xs"):
                     for issue in verification.issues:
                         ui.label(f"• {issue}").classes("text-xs")
         for note in selection.notes:
-            ui.label(note).classes("text-xs muted")
+            if not note.startswith("Review: "):
+                ui.label(note).classes("text-xs muted")

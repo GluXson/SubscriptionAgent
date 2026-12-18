@@ -194,12 +194,13 @@ def _page_preview(page: Path, number: int, total: int) -> None:
     dialog.open()
 
 
-def sliders_card(questions, levels: list[str], done: Callable[[dict[str, float]], None]) -> None:
+def sliders_card(questions, levels: list[str], done: Callable[[dict[str, float]], None],
+                 title: str = "Set what I should pay attention to") -> None:
     """Each slider has 5 positions: -1, -0.5, 0 (neutral), +0.5, +1."""
     sliders = {}
     steps = len(levels) // 2
     with ui.card().classes("w-full gap-4") as card:
-        ui.label("Set what I should pay attention to").classes("font-semibold")
+        ui.label(title).classes("font-semibold")
         for question in questions:
             with ui.column().classes("w-full gap-0"):
                 ui.label(question.question).classes("text-sm font-medium")

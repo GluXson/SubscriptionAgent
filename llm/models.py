@@ -5,7 +5,9 @@ is downloaded instead of two. The size depends on the graphics card memory and, 
 - 9B: a card with at least 8 GB (on the CPU alone it would be too slow),
 - 4B: a card with at least 4 GB or at least 12 GB of RAM,
 - 2B: the rest.
-vision_model = "auto" means the same model as the main one (when it is multimodal).
+Roles: agent_model = "auto" -> the tier above; model (the fast pipeline model) = "auto" -> one tier smaller than the
+agent model (9B agent -> 4B pipeline, 4B -> 2B, 2B -> 2B). vision_model = "auto" -> the agent model (reading amounts
+from scans needs the larger model).
 """
 
 from __future__ import annotations
@@ -79,12 +81,24 @@ def is_multimodal(model: str) -> bool:
     return bool(MULTIMODAL.match(model.lower()))
 
 
+def smaller(model: str) -> str:
+    """One tier down (the pipeline model is the fast one)."""
+    names = [name for name, _, _ in TIERS]
+    if model in names:
+        return names[min(names.index(model) + 1, len(names) - 1)]
+    return model
+
+
 def resolve(settings: LLMSettings, hardware: Hardware | None = None) -> LLMSettings:
     """Settings with concrete model names (instead of "auto")."""
+    hw = None
+    agent = settings.agent_model
+    if agent == "auto":
+        agent = settings.model if settings.model != "auto" else pick(hw := hardware or detect())
     model = settings.model
     if model == "auto":
-        model = pick(hardware or detect())
+        model = smaller(agent)
     vision = settings.vision_model
     if vision == "auto":
-        vision = model if is_multimodal(model) else FALLBACK_VISION
-    return settings.model_copy(update={"model": model, "vision_model": vision})
+        vision = agent if is_multimodal(agent) else (model if is_multimodal(model) else FALLBACK_VISION)
+    return settings.model_copy(update={"model": model, "agent_model": agent, "vision_model": vision})

@@ -120,6 +120,16 @@ class Chat:
                         .props("flat dense no-caps color=green")
         self._scroll()
 
+    def agent_panel(self, title: str):
+        """One expandable list for the whole agent run (ui/components/agent_panel.py)."""
+        from ui.components.agent_panel import AgentPanel
+
+        self.status(None)
+        with self.stream:
+            panel = AgentPanel(title)
+        self._scroll()
+        return panel
+
     def changes_bar(self, summary: str, items: list[str], warnings: list[str] | None = None) -> None:
         """One yellow bar with a summary and an expandable list of changes (e.g. after uploading invoices)."""
         with self.stream:
@@ -166,7 +176,8 @@ class Chat:
 
     def attach_runtime(self, runtime: LocalRuntime, monitor=None) -> None:
         """'Models' panel: the role and state of each model + RAM, GPU and CPU usage (on hover)."""
-        roles = (("model", "Logic and conversation"), ("vision_model", "Reading photos and invoices (OCR)"),
+        roles = (("model", "Pipeline and MCP tools (fast)"), ("agent_model", "Agent loop (planning)"),
+                 ("vision_model", "Reading photos and invoices (OCR)"),
                  ("embed_model", "Search in terms of service"))
         status_text = {"done": "ready", "active": "downloading…", "pending": "waiting", "failed": "unavailable",
                        "skipped": "skipped"}
@@ -407,8 +418,9 @@ class Chat:
             return ListAction("text", editor.items, result.text)
         return result
 
-    async def sliders(self, questions, levels: list[str]) -> dict[str, float]:
-        answers = await self._card(lambda done: forms.sliders_card(questions, levels, done))
+    async def sliders(self, questions, levels: list[str], title: str = "Set what I should pay attention to") \
+            -> dict[str, float]:
+        answers = await self._card(lambda done: forms.sliders_card(questions, levels, done, title))
         self.user_says("Done.")
         return answers
 

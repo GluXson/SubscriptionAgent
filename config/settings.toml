@@ -16,7 +16,8 @@ idle_shutdown_s = 20
 [llm]
 mode = "local"
 base_url = ""
-model = "auto"
+model = "auto"          # fast pipeline model (auto = one size below the agent model)
+agent_model = "auto"    # agent model (auto = the largest Qwen 3.5 for the hardware)
 embed_model = "bge-m3"
 vision_model = "auto"
 num_ctx = 8192
@@ -41,6 +42,14 @@ max_questions = 15
 
 [analysis]
 cut_threshold = 0.35
+
+[agent]
+max_steps = 12
+max_questions = 8
+max_similarity = 0.75
+review_rounds = 2
+web_search = true
+allowed_sources = ["pl.wikipedia.org", "en.wikipedia.org"]
 
 [terms]
 fetch_online = true

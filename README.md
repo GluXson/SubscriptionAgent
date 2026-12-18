@@ -127,16 +127,35 @@ logs/            application, selfcheck and Ollama logs
 
 ### How it works
 
+Two models with different roles: a fast **pipeline model** (narrow tasks and the reasoning inside the agent's tools)
+and a larger **agent model** (plans the agent loop). `llm.model` / `llm.agent_model` = `auto` picks them for the
+hardware (e.g. 9B agent + 4B pipeline; on weak hardware both 2B).
+
+**Pipeline (fixed order, steps 1-6)**
+
 1. **Preparing** - every tool is tested, Ollama is checked, missing models are downloaded.
-2. **Browser history** - Brave, Edge and Vivaldi export it through a temporary extension. Other browsers
-   (Chrome, Firefox, Opera…) are read from files. Paid services go straight to the list; those that also work for
-   free (e.g. YouTube, Spotify) go to the question "do you pay for them?".
+2. **Browser history** (yes / no) - Brave, Edge and Vivaldi export it through a temporary extension, other browsers
+   are read from files. Catalog services go straight to the list; unknown domains are judged by the pipeline model
+   **with RAG** - each domain carries the most similar known services retrieved from the catalog. Services that also
+   work for free go to the question "do you pay for them?".
 3. **Invoices, photos, screenshots** - the model reads the amounts, Python checks that every amount is in the document.
 4. **Manual adding** - several items at once.
-5. **Summary** - an editable list and a table of monthly and yearly costs.
-6. **Goal and sliders** - what matters to you: value for money, usage, overlapping services, avoiding penalties, price.
-7. **Analysis** - two variants, each as a Remove / Keep list with a reason for every service.
-8. **Start over** - back to the preferences or from scratch.
+5. **Summary** - an editable list and a table of monthly and yearly costs. In the background the **session RAG
+   index** is built: the subscriptions, their catalog entries and their terms of service.
+6. **Two goal suggestions** from the pipeline model - or the user's own words.
+
+**Agent loop (from the goal on - `agent/planner.py`)**
+
+7. The agent model gets the goal and the session and works with tools through the **MCP server**
+   (`mcp_server/session_server.py`): `list_subscriptions`, `group_services` (pipeline model), `compare_value`
+   (PLN per active day, cheaper plans, what the platform offers), `search_terms` (RAG), `web_search` (allowed sources
+   only: Wikipedia and the services' own sites), `evaluate_scenario` (Python computes savings and rule violations).
+8. **ask_user** - the agent decides whether it needs more detail; if so, it defines 1-5 variables itself (question +
+   short description) and the user answers each on the fixed slider scale. At most once.
+9. **finish** - 1-3 scenarios. Python accepts them only when each covers every subscription, cancels something,
+   differs from the others in what is cancelled, passed `evaluate_scenario` without violations and uses only numbers
+   from tool results; otherwise the problems go back to the agent. Without a model the same loop runs on rules.
+10. **Start over** - back to the goal or from scratch.
 
 ### Demo version
 

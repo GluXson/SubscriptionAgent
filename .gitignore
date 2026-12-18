@@ -83,3 +83,6 @@ $RECYCLE.BIN/
 !.env.example
 *.local.toml
 .toml
+
+# pytest temp dir (use --basetemp=.pytest_tmp on Windows)
+/.pytest_tmp/

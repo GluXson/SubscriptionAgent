@@ -52,12 +52,17 @@ def test_rejected_proposal_is_fed_back_and_corrected():
     model = FakeVisionModel(add(99.99, "Price: 99.99 PLN"), {"proposal": {"action": "oops"}},
                             add(54.99, "Price: 54.99 PLN"))
     result = propose(XBOX, model, Tracer("test", enabled=False))
+    assert result.requires_confirmation is True
     if shutil.which("tesseract"):
+        # with OCR the invented 99.99 is not in the image text -> rejected, fed back, corrected on attempt 3
         assert result.accepted_on_attempt == 3 and len(result.validation_errors) == 2
         assert "not visible in the image text" in result.validation_errors[0]
-    assert str(result.action.proposal.amount) == "54.99"
-    assert result.requires_confirmation is True
-    assert "rejected" in model.calls[-1][-1]["content"]
+        assert str(result.action.proposal.amount) == "54.99"
+        assert "rejected" in model.calls[-1][-1]["content"]
+    else:
+        # without OCR only the evidence can be checked: 99.99 is in its own evidence, so attempt 1 passes -
+        # which is exactly why the app asks the user to confirm every proposed subscription
+        assert result.accepted_on_attempt == 1 and str(result.action.proposal.amount) == "99.99"
 
 
 def test_three_bad_proposals_fall_back_to_asking_the_user():

@@ -20,7 +20,9 @@ How it works:
 
 from __future__ import annotations
 
+import errno
 import os
+import sys
 import platform
 import shutil
 import sqlite3
@@ -277,6 +279,24 @@ def _from_raw_time(kind: str, raw: int) -> datetime:
     return datetime.fromtimestamp(raw / 1_000_000, tz=timezone.utc)
 
 
+def _crt_lock_error(error: BaseException) -> bool:
+    """A READ through a C-runtime file descriptor (open_shared -> msvcrt.open_osfhandle) turns Windows'
+    ERROR_LOCK_VIOLATION (33) into a plain errno 13 (EACCES) without winerror. Only used for reads of a handle
+    that is already open - there EACCES can only mean a range lock held by another process (a missing permission
+    would have failed when opening)."""
+    return (sys.platform == "win32" and isinstance(error, OSError) and getattr(error, "winerror", None) is None
+            and error.errno == errno.EACCES)
+
+
+def _as_lock_violation(error: OSError) -> OSError:
+    """The same read error with the Windows code restored, so is_lock_error() recognises it."""
+    if not _crt_lock_error(error):
+        return error
+    locked = OSError(errno.EACCES, "Another process has locked a portion of the file", None, ERROR_LOCK_VIOLATION)
+    locked.winerror = ERROR_LOCK_VIOLATION  # OSError sets it only on Windows; keep it explicit
+    return locked
+
+
 def is_lock_error(error: BaseException) -> bool:
     """File locked by another process: only then do the Restart Manager and closing the browser make sense."""
     if getattr(error, "winerror", None) in (ERROR_SHARING_VIOLATION, ERROR_LOCK_VIOLATION):
@@ -292,7 +312,7 @@ RETRY_DELAY_S = 0.4
 
 
 def _lock_violation(error: OSError) -> bool:
-    return ERROR_LOCK_VIOLATION in (getattr(error, "winerror", None), error.errno)
+    return ERROR_LOCK_VIOLATION in (getattr(error, "winerror", None), error.errno) or _crt_lock_error(error)
 
 
 def _in_lock_region(start: int, length: int) -> bool:
@@ -318,7 +338,7 @@ def shared_copy(src: Path, dst: Path) -> None:
                 chunk = source.read(CHUNK)
             except OSError as error:
                 if not _lock_violation(error):
-                    raise
+                    raise _as_lock_violation(error) from error
                 end = min(position + CHUNK, size)
                 while position < end:
                     source.seek(position)
@@ -327,7 +347,7 @@ def shared_copy(src: Path, dst: Path) -> None:
                         block = source.read(length)
                     except OSError as inner:
                         if not _lock_violation(inner) or not _in_lock_region(position, length):
-                            raise
+                            raise _as_lock_violation(inner) from inner
                         block = b"\0" * length
                     if not block:
                         break

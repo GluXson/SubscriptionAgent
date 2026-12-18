@@ -23,12 +23,15 @@ ROOT = Path(__file__).resolve().parent.parent
 class McpToolbox:
     name = "mcp-stdio"
 
-    def __init__(self, case_path: str | None = None):
-        env = dict(os.environ)
+    def __init__(self, case_path: str | None = None, module: str = "mcp_server.server",
+                 env: dict[str, str] | None = None):
+        """module: the server to start (mcp_server.server - the course case, mcp_server.session_server - the
+        app's agent loop); env: extra environment for it (e.g. SUBAGENT_SESSION)."""
+        full_env = dict(os.environ) | (env or {})
         if case_path:
-            env["SUBAGENT_CASE"] = str(case_path)
-        self._params = StdioServerParameters(command=sys.executable, args=["-m", "mcp_server.server"],
-                                             cwd=str(ROOT), env=env)
+            full_env["SUBAGENT_CASE"] = str(case_path)
+        self._params = StdioServerParameters(command=sys.executable, args=["-m", module],
+                                             cwd=str(ROOT), env=full_env)
         self._loop = asyncio.new_event_loop()
         self._thread = threading.Thread(target=self._loop.run_forever, daemon=True)
         self._thread.start()

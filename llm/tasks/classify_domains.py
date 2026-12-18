@@ -17,6 +17,7 @@ class DomainInfo(BaseModel):
     active_days: int
     billing_paths: list[str]
     sample_paths: list[str] = []
+    similar_known: list[str] = []  # RAG: the most similar known services from the catalog (reference only)
 
 
 class ClassifyDomainsInput(BaseModel):

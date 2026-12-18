@@ -4,8 +4,9 @@ main() starts the mechanisms in order:
     1. selfcheck (a test of every tool),
     2. Ollama and models - check them and, if missing, download them ("Preparing" screen with a progress bar),
     3. the Start / Demo screen, then the conversation.
-pipeline() is the whole conversation, stage by stage. It only knows `tools` and `chat`;
-the language model is used exclusively inside tools. The demo version ("Demo" button) only swaps
+pipeline() is the whole conversation. Up to the goal it is a fixed PIPELINE (history -> files -> manual -> summary ->
+two goal suggestions) run by the fast pipeline model inside tools. From the goal on the AGENT loop takes over
+(agent/planner.py): the agent model plans, the tools run through the MCP server (mcp_server/session_server.py). The demo version ("Demo" button) only swaps
 the data sources - history, files and manual entries (demo/data.py); later stages are the same.
 
 The NiceGUI native window starts with the "spawn" method and executes this file as __mp_main__ -
@@ -295,59 +296,142 @@ async def collect_subscriptions(chat: Chat, ctx: AppContext, session: str, demo:
     return subscriptions
 
 
-async def ask_preferences(chat: Chat, subscriptions: list, previous=None, tiles=None):
-    """Goal (tiles or own words, no amounts) -> always 1-5 sliders chosen by the model -> fuzzy logic.
+GOAL_QUESTION = ("What do you want to achieve? Pick a suggestion or write it in your own words, e.g. \"get rid of "
+                 "what overlaps, but without penalties\" or simply \"clean up\".")
+TOOL_LABELS = {"list_subscriptions": "reading your list", "group_services": "grouping services by need",
+               "compare_value": "comparing value", "search_terms": "searching the terms (RAG)",
+               "web_search": "looking it up in allowed sources", "evaluate_scenario": "checking a scenario",
+               "ask_user": "preparing questions", "finish": "proposing scenarios"}
 
-    Finally the model summarises how it understood the settings (no technical values) and asks for confirmation.
-    """
+
+TOOL_ICONS = {"list_subscriptions": "list", "group_services": "category", "compare_value": "balance",
+              "search_terms": "manage_search", "web_search": "travel_explore", "evaluate_scenario": "calculate",
+              "ask_user": "tune", "finish": "flag"}
+
+
+class ChatAgentUI:
+    """What the agent loop may do in the window: ask its variables (sliders) and report every step in ONE
+    expandable panel (the header says what the agent is doing now)."""
+
+    def __init__(self, chat: Chat, panel):
+        self.chat = chat
+        self.panel = panel
+        self.entries: dict[int, object] = {}
+
+    async def ask_variables(self, variables) -> dict[str, float]:
+        from agent.planner import LEVELS
+        from tools.scripts.preference_questions import Question
+
+        self.panel.title(f"Agent · waiting for your answers ({len(variables)} questions)")
+        return await self.chat.sliders([Question(key=v.key, question=v.question, help=v.help) for v in variables],
+                                       LEVELS, title="The agent needs a few details (\"neutral\" changes nothing)")
+
+    def step(self, number: int, decision) -> None:
+        label = TOOL_LABELS.get(decision.tool, decision.tool)
+        self.panel.title(f"Agent · step {number}: {label}…")
+        self.entries[number] = self.panel.add(TOOL_ICONS.get(decision.tool, "bolt"),
+                                              f"{number}. {label[:1].upper() + label[1:]}", decision.thought, "run")
+
+    def observed(self, number: int, decision, observation, summary: str) -> None:
+        entry = self.entries.get(number)
+        if entry is None:
+            return
+        text = (decision.thought + " → " if decision.thought else "") + summary if summary else decision.thought
+        entry.done(text, "ok" if observation.ok else "warn", None if observation.ok else "report")
+
+
+def open_toolbox(folder):
+    """The agent's tools through the MCP session server; the fast pipeline model serves their reasoning.
+    If the server cannot start, the same tools run in-process (with a note in the log)."""
+    from agent.app_tools import SessionToolbox
+    from agent.mcp_client import McpToolbox
+    from core.tracing import log_event
+    from llm.client import get_client
+
+    client = get_client()
+    env = {"SUBAGENT_SESSION": str(folder),
+           "SUBAGENT_LLM_BASE_URL": getattr(client, "base_url", "") if client else "",
+           "SUBAGENT_PIPELINE_MODEL": client.model if client else "",
+           "SUBAGENT_EMBED_MODEL": client.embed_model if client else ""}
+    try:
+        return McpToolbox(module="mcp_server.session_server", env=env)
+    except Exception as error:  # noqa: BLE001
+        log_event("mcp_session_failed", error=str(error))
+        return SessionToolbox(folder)
+
+
+class AgentSession:
+    """Lives for the whole conversation: the RAG index being built, ONE MCP server process and the earlier runs
+    (another goal after "Back to the goal" - the agent gets them as context)."""
+
+    def __init__(self, folder, prepared):
+        self.folder = folder
+        self.prepared = prepared
+        self.toolbox = None
+        self.previous: list[dict] = []
+
+    async def close(self) -> None:
+        import asyncio
+
+        if self.toolbox is not None:
+            await asyncio.to_thread(self.toolbox.close)
+            self.toolbox = None
+
+
+async def run_agent(chat: Chat, agent: AgentSession, subscriptions: list, tiles: list):
+    """From the goal on: goal (tile or own words) -> hard constraints (pipeline model) -> RAG ready -> agent loop
+    with tools through MCP -> 1-3 scenarios checked by Python and reviewed against the goal."""
+    import asyncio
+
+    from agent import planner
+    from agent.session import Constraints, set_goal
+    from agent.tracing import Tracer
     from core.models import Preferences
     from core.registry import tools
+    from core.settings import get_settings
+    from llm.client import get_client
 
+    reply = await chat.ask(GOAL_QUESTION, placeholder="Your goal…", tiles=[(t.title, t.goal) for t in tiles or []])
+    panel = chat.agent_panel("Agent · understanding the goal…")
     names = [s.name for s in subscriptions]
-    keep = [s.name for s in subscriptions if s.keep]
-    while True:
-        reply = await chat.ask(
-            "What do you want to achieve? Pick a suggestion or write it in your own words, e.g. \"get rid of "
-            "what overlaps, but without penalties\" or simply \"clean up\".",
-            placeholder="Your goal…", tiles=[(t.title, t.goal) for t in tiles or []],
-        )
-        defaults = Preferences(keep=keep, answers=previous.answers if previous else {})
-        parsed = await tools.acall("parse_preferences", text=reply.text, subscriptions=names, defaults=defaults)
-        preferences = parsed.preferences
-        chat.status("Choosing indicators…")
-        questions = await tools.acall("preference_questions", subscriptions=subscriptions,
-                                      preferences=preferences, goal=reply.text)
-        chat.say("Use the sliders to tell me what to pay attention to (\"neutral\" changes nothing).")
-        answers = await chat.sliders(questions.questions, questions.levels)
-        preferences = (await tools.acall("fuzzy_preferences", answers=answers, preferences=preferences)).preferences
-        if tools.enabled("summarize_preferences"):
-            summary = (await tools.acall("summarize_preferences", preferences=preferences)).text
-        else:
-            from tools.scripts.summarize_preferences import template_summary
-            summary = template_summary(preferences)
-        if await chat.confirm(summary + "\n\nShould it stay like this?", "Yes, analyse", "No, I'll set it differently"):
-            return preferences
+    parsed = (await tools.acall("parse_preferences", text=reply.text, subscriptions=names,
+                                defaults=Preferences(keep=[s.name for s in subscriptions if s.keep]))).preferences
+    constraints = Constraints(keep=sorted(set(parsed.keep) | {s.name for s in subscriptions if s.keep}),
+                              avoid_penalties=parsed.avoid_penalties)
+    panel.add("flag", "Goal", f"{reply.text} - keep: {', '.join(constraints.keep) or 'nothing fixed'}; "
+                              f"avoid penalties: {'yes' if constraints.avoid_penalties else 'no'}", "ok")
+    entry = panel.add("database", "Knowledge base (RAG)", "building…", "run")
+    panel.title("Agent · preparing the knowledge base (RAG)…")
+    session = await agent.prepared
+    session = set_goal(agent.folder, reply.text, constraints)
+    entry.done(f"your {len(subscriptions)} subscriptions, their catalog entries and the terms of "
+               f"{len(session.terms_found)} services ({session.embedder})")
+    if agent.toolbox is None:
+        entry = panel.add("hub", "MCP server", "starting…", "run")
+        panel.title("Agent · starting the MCP server…")
+        agent.toolbox = await asyncio.to_thread(open_toolbox, agent.folder)
+        tools_list = getattr(agent.toolbox, "tools", None) or list(agent.toolbox.TOOLS)
+        entry.done(f"{agent.toolbox.name}: {', '.join(tools_list)}")
 
-
-async def analyse(chat: Chat, subscriptions: list, preferences):
-    """Terms -> scoring (value for money, usage, overlap) -> two variants -> explanation and verification."""
-    from core.registry import ToolError, tools
-
-    terms = None
-    if tools.enabled("terms_rag"):
-        try:
-            terms = (await tools.acall("terms_rag", subscriptions=subscriptions)).terms
-        except ToolError:
-            terms = None
-
-    items = (await tools.acall("scoring", subscriptions=subscriptions, preferences=preferences, terms=terms)).items
-    selections = (await tools.acall("solver", items=items, preferences=preferences)).selections
-    variants = await tools.acall("variants", selections=selections, preferences=preferences)
-    explained = await tools.acall("explain", variants=variants.variants, items=items, preferences=preferences)
-    chat.say("I have two variants for you - balanced and thriftier:")
-    chat.variants(explained.variants, variants.reason)
+    client = get_client()
+    settings = get_settings().agent
+    policy = (planner.AgentLLMPolicy(client, session, planner.RulePolicy(session), agent.previous)
+              if client is not None and getattr(client, "agent_model", "") else planner.RulePolicy(session))
+    panel.add("psychology", "Agent", f"{'model ' + client.agent_model if client else 'rules (no model)'}; tools' "
+              f"reasoning: {'model ' + client.model if client else 'rules'}; up to {settings.max_steps} steps", "ok")
+    result = await planner.run(session, agent.toolbox, policy, ChatAgentUI(chat, panel),
+                               max_steps=settings.max_steps, tracer=Tracer("app"),
+                               max_similarity=settings.max_similarity, review_rounds=settings.review_rounds)
+    count = len(result.variants)
+    panel.title(f"Agent · done in {result.steps} steps · {count} scenario{'s' if count > 1 else ''}"
+                + (" · fallback" if result.status == "fallback" else ""))
+    if result.note:
+        panel.add("info", "Note", result.note, "warn")
+    agent.previous.append({"goal": reply.text, "scenarios": [
+        {"title": v.selection.title, "cancel": v.selection.cancel} for v in result.variants]})
+    chat.variants(result.variants)
     chat.notice("The agent only recommends - it cancels nothing. Check the terms on the service before cancelling.")
-    return explained
+    return result
 
 
 async def pipeline(chat: Chat, ctx: AppContext) -> None:
@@ -379,7 +463,7 @@ async def conversation(chat: Chat, ctx: AppContext, demo: bool = False) -> str |
     if demo:
         chat.say("Hi! This is the **demo version** - I'll show the whole flow on sample data (mock). The browser "
                  "history and the bank statement are made up; nothing is read from your computer. "
-                 "The summary, goal, sliders and analysis work the same as in the full version.")
+                 "The summary, the goal and the agent work the same as in the full version.")
     else:
         chat.say("Hi! I'll help you find your subscriptions and see where you can save. "
                  "Everything happens locally - your data never leaves this computer.")
@@ -389,28 +473,34 @@ async def conversation(chat: Chat, ctx: AppContext, demo: bool = False) -> str |
     for warning in ctx.runtime.warnings:
         chat.notice(warning, "warning")
 
+    import asyncio
+
+    from agent.session import prepare
+
     subscriptions = await collect_subscriptions(chat, ctx, session, demo)
     chat.table(await tools.acall("report", subscriptions=subscriptions))
+    # RAG before the agent: the session index (subscriptions, catalog, terms) is built in the background
+    folder = paths.cache_dir("demo" if demo else "sessions") / str(session)
+    agent = AgentSession(folder, asyncio.ensure_future(asyncio.to_thread(prepare, subscriptions, folder, demo=demo)))
     tiles = []
     if tools.enabled("goal_suggestions"):
         chat.status("Preparing goal suggestions…")
         tiles = (await tools.acall("goal_suggestions", subscriptions=subscriptions)).tiles
 
-    preferences = None
     while True:
-        preferences = await ask_preferences(chat, subscriptions, preferences, tiles)
-        ctx.storage.checkpoint(session, "preferences", preferences)
-        explained = await analyse(chat, subscriptions, preferences)
-        ctx.storage.checkpoint(session, "result", explained)
+        result = await run_agent(chat, agent, subscriptions, tiles)
+        ctx.storage.checkpoint(session, "result", [v.model_dump(mode="json") for v in result.variants])
         ctx.storage.finish(session)
         choice = await chat.restart_choice(demo)
         if choice == "restart":
+            await agent.close()
             ui.navigate.reload()
             return None
         if choice in ("demo", "real"):
+            await agent.close()
             chat.reset()
             return "demo" if choice == "demo" else "start"
-        chat.say("Going back to the preferences stage - the subscription list stays unchanged.")
+        chat.say("Going back to the goal - the subscription list and the knowledge base stay unchanged.")
 
 
 def diag_history() -> int:

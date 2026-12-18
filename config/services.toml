@@ -1,9 +1,12 @@
 # Catalog of known services. Prices are APPROXIMATE - the user confirms them in the summary.
+# categories: what need the service serves (video, music, books, games, cloud, ai...) - services that share a
+# category compete with each other in the agent's compare_value tool.
 # requires_subscription: true = the site means a paid subscription, false = the user is asked.
 # contract: monthly | annual | annual_with_penalty | unknown. terms_url: terms of service (when terms.fetch_online).
 
 [[service]]
 id = "netflix"
+categories = ["video"]
 name = "Netflix"
 domains = ["netflix.com"]
 requires_subscription = true
@@ -18,6 +21,7 @@ plans = [
 
 [[service]]
 id = "hbo_max"
+categories = ["video"]
 name = "HBO Max"
 domains = ["max.com", "hbomax.com"]
 requires_subscription = true
@@ -31,6 +35,7 @@ plans = [
 
 [[service]]
 id = "disney_plus"
+categories = ["video"]
 name = "Disney+"
 domains = ["disneyplus.com"]
 requires_subscription = true
@@ -43,6 +48,7 @@ plans = [
 
 [[service]]
 id = "skyshowtime"
+categories = ["video"]
 name = "SkyShowtime"
 domains = ["skyshowtime.com"]
 requires_subscription = true
@@ -52,6 +58,7 @@ plans = [{ name = "Standard", price = 25.99, period = "monthly" }]
 
 [[service]]
 id = "canal_plus"
+categories = ["video"]
 name = "Canal+ Online"
 domains = ["canalplus.com", "canalplus.pl"]
 requires_subscription = true
@@ -61,6 +68,7 @@ plans = [{ name = "Series and films", price = 39.0, period = "monthly" }]
 
 [[service]]
 id = "prime_video"
+categories = ["video", "shopping"]
 name = "Amazon Prime"
 domains = ["primevideo.com"]
 requires_subscription = true
@@ -73,6 +81,7 @@ plans = [
 
 [[service]]
 id = "player_pl"
+categories = ["video"]
 name = "Player.pl"
 domains = ["player.pl"]
 requires_subscription = false
@@ -82,6 +91,7 @@ plans = [{ name = "Premium", price = 25.0, period = "monthly" }]
 
 [[service]]
 id = "polsat_box_go"
+categories = ["video"]
 name = "Polsat Box Go"
 domains = ["polsatboxgo.pl"]
 requires_subscription = false
@@ -91,6 +101,7 @@ plans = [{ name = "Premium", price = 40.0, period = "monthly" }]
 
 [[service]]
 id = "youtube_premium"
+categories = ["video", "music"]
 name = "YouTube Premium"
 domains = ["youtube.com", "youtu.be"]
 requires_subscription = false
@@ -103,6 +114,7 @@ plans = [
 
 [[service]]
 id = "spotify"
+categories = ["music"]
 name = "Spotify"
 domains = ["spotify.com"]
 requires_subscription = false
@@ -117,6 +129,7 @@ plans = [
 
 [[service]]
 id = "tidal"
+categories = ["music"]
 name = "Tidal"
 domains = ["tidal.com"]
 requires_subscription = true
@@ -126,6 +139,7 @@ plans = [{ name = "Individual", price = 29.99, period = "monthly" }]
 
 [[service]]
 id = "apple"
+categories = ["music", "video", "cloud"]
 name = "Apple (Music / TV+ / iCloud+)"
 domains = ["apple.com", "icloud.com"]
 requires_subscription = false
@@ -139,6 +153,7 @@ plans = [
 
 [[service]]
 id = "audioteka"
+categories = ["books"]
 name = "Audioteka"
 domains = ["audioteka.com"]
 requires_subscription = false
@@ -148,6 +163,7 @@ plans = [{ name = "Klub", price = 39.9, period = "monthly" }]
 
 [[service]]
 id = "legimi"
+categories = ["books"]
 name = "Legimi"
 domains = ["legimi.pl", "legimi.com"]
 requires_subscription = false
@@ -157,6 +173,7 @@ plans = [{ name = "Premium", price = 49.99, period = "monthly" }]
 
 [[service]]
 id = "storytel"
+categories = ["books"]
 name = "Storytel"
 domains = ["storytel.com"]
 requires_subscription = true
@@ -166,6 +183,7 @@ plans = [{ name = "Standard", price = 49.9, period = "monthly" }]
 
 [[service]]
 id = "empik_go"
+categories = ["books"]
 name = "Empik Go"
 domains = ["empik.com"]
 requires_subscription = false
@@ -175,6 +193,7 @@ plans = [{ name = "Unlimited", price = 39.99, period = "monthly" }]
 
 [[service]]
 id = "xbox_game_pass"
+categories = ["games"]
 name = "Xbox Game Pass"
 domains = ["xbox.com"]
 requires_subscription = false
@@ -187,6 +206,7 @@ plans = [
 
 [[service]]
 id = "playstation_plus"
+categories = ["games"]
 name = "PlayStation Plus"
 domains = ["playstation.com"]
 requires_subscription = false
@@ -199,6 +219,7 @@ plans = [
 
 [[service]]
 id = "nintendo_online"
+categories = ["games"]
 name = "Nintendo Switch Online"
 domains = ["nintendo.com"]
 requires_subscription = false
@@ -208,6 +229,7 @@ plans = [{ name = "Individual yearly", price = 89.0, period = "yearly" }]
 
 [[service]]
 id = "microsoft_365"
+categories = ["office", "cloud"]
 name = "Microsoft 365"
 domains = ["office.com", "microsoft365.com"]
 requires_subscription = false
@@ -220,6 +242,7 @@ plans = [
 
 [[service]]
 id = "adobe_cc"
+categories = ["creative"]
 name = "Adobe Creative Cloud"
 domains = ["adobe.com"]
 requires_subscription = false
@@ -236,6 +259,7 @@ plans = [
 
 [[service]]
 id = "canva"
+categories = ["creative"]
 name = "Canva Pro"
 domains = ["canva.com"]
 requires_subscription = false
@@ -245,6 +269,7 @@ plans = [{ name = "Pro", price = 54.99, period = "monthly" }]
 
 [[service]]
 id = "chatgpt"
+categories = ["ai"]
 name = "ChatGPT Plus"
 domains = ["chatgpt.com", "openai.com"]
 requires_subscription = false
@@ -254,6 +279,7 @@ plans = [{ name = "Plus", price = 99.0, period = "monthly" }]
 
 [[service]]
 id = "claude"
+categories = ["ai"]
 name = "Claude Pro"
 domains = ["claude.ai"]
 requires_subscription = false
@@ -263,6 +289,7 @@ plans = [{ name = "Pro", price = 99.0, period = "monthly" }]
 
 [[service]]
 id = "dropbox"
+categories = ["cloud"]
 name = "Dropbox"
 domains = ["dropbox.com"]
 requires_subscription = false
@@ -272,6 +299,7 @@ plans = [{ name = "Plus", price = 52.0, period = "monthly" }]
 
 [[service]]
 id = "google_one"
+categories = ["cloud"]
 name = "Google One"
 domains = ["one.google.com"]
 requires_subscription = true
@@ -284,6 +312,7 @@ plans = [
 
 [[service]]
 id = "duolingo"
+categories = ["learning"]
 name = "Duolingo Super"
 domains = ["duolingo.com"]
 requires_subscription = false
@@ -293,6 +322,7 @@ plans = [{ name = "Super yearly", price = 349.0, period = "yearly" }]
 
 [[service]]
 id = "linkedin_premium"
+categories = ["career"]
 name = "LinkedIn Premium"
 domains = ["linkedin.com"]
 requires_subscription = false
@@ -302,6 +332,7 @@ plans = [{ name = "Career", price = 119.0, period = "monthly" }]
 
 [[service]]
 id = "nordvpn"
+categories = ["vpn"]
 name = "NordVPN"
 domains = ["nordvpn.com", "nordaccount.com"]
 requires_subscription = true
@@ -311,6 +342,7 @@ plans = [{ name = "Basic yearly", price = 199.0, period = "yearly" }]
 
 [[service]]
 id = "onepassword"
+categories = ["passwords"]
 name = "1Password"
 domains = ["1password.com"]
 requires_subscription = true
@@ -320,6 +352,7 @@ plans = [{ name = "Individual", price = 160.0, period = "yearly" }]
 
 [[service]]
 id = "patronite"
+categories = ["creators"]
 name = "Patronite"
 domains = ["patronite.pl"]
 requires_subscription = false
@@ -329,6 +362,7 @@ plans = [{ name = "Supporter tier", price = 20.0, period = "monthly" }]
 
 [[service]]
 id = "patreon"
+categories = ["creators"]
 name = "Patreon"
 domains = ["patreon.com"]
 requires_subscription = false
@@ -338,6 +372,7 @@ plans = [{ name = "Supporter tier", price = 20.0, period = "monthly" }]
 
 [[service]]
 id = "allegro_smart"
+categories = ["shopping"]
 name = "Allegro Smart!"
 domains = ["allegro.pl"]
 requires_subscription = false
@@ -350,6 +385,7 @@ plans = [
 
 [[service]]
 id = "gemini"
+categories = ["ai", "cloud"]
 name = "Google AI (Gemini)"
 domains = ["gemini.google.com"]
 requires_subscription = false
@@ -363,6 +399,7 @@ plans = [
 
 [[service]]
 id = "cinema_city_unlimited"
+categories = ["cinema"]
 name = "Cinema City Unlimited"
 domains = ["cinema-city.pl"]
 requires_subscription = false

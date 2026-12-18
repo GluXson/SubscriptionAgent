@@ -208,7 +208,7 @@ class OverlapGroup(BaseModel):
 
 
 class Selection(BaseModel):
-    strategy: Strategy
+    strategy: str  # "balanced" / "thrifty" (solver) or "scenario-N" (agent)
     title: str
     cancel: list[str]
     keep: list[str]

@@ -22,6 +22,7 @@ class Service(BaseModel):
     id: str
     name: str
     domains: list[str]
+    categories: list[str] = Field(default_factory=list)
     requires_subscription: bool = False
     contract: Contract = "unknown"
     default_plan: str | None = None
@@ -72,6 +73,10 @@ def find_by_host(host: str) -> Service | None:
             if host_matches(host, domain) and (best is None or len(domain) > best[0]):
                 best = (len(domain), service)
     return best[1] if best else None
+
+
+def find_by_id(service_id: str | None) -> Service | None:
+    return next((s for s in load_catalog() if s.id == service_id), None) if service_id else None
 
 
 def find_by_name(text: str) -> Service | None:

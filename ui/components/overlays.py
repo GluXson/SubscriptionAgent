@@ -110,12 +110,12 @@ def restart_overlay(on_choice: Callable[[str], None], demo: bool = False) -> ui.
                 if demo:
                     ui.button("Restart the demo from scratch", icon="restart_alt", on_click=lambda: on_choice("demo")) \
                         .props("outline no-caps size=lg color=yellow-6")
-                    ui.button("Back to preferences (demo)", icon="tune", on_click=lambda: on_choice("preferences")) \
+                    ui.button("Back to the goal (demo)", icon="tune", on_click=lambda: on_choice("preferences")) \
                         .props("unelevated no-caps size=lg").classes("grad")
                     ui.button("Switch to the full version", icon="play_arrow", on_click=lambda: on_choice("real")) \
                         .props("outline no-caps size=lg color=green")
                 else:
-                    ui.button("Back to the preferences stage", icon="tune", on_click=lambda: on_choice("preferences")) \
+                    ui.button("Back to the goal", icon="tune", on_click=lambda: on_choice("preferences")) \
                         .props("unelevated no-caps size=lg").classes("grad")
                     ui.button("Start from scratch", icon="restart_alt", on_click=lambda: on_choice("restart")) \
                         .props("outline no-caps size=lg color=yellow-6")
