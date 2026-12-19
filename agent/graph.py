@@ -100,6 +100,14 @@ class TermsGraph:
             result["aspect"] = intent.detect_aspect(state["question"])
         return {**result, "steps": self._step(state, "classify", started, source=source, **result)}
 
+    def clarify(self, state: GraphState) -> GraphState:
+        """Ambiguous intent: a question about terms that names no subscription - ask instead of guessing."""
+        started = time.perf_counter()
+        with_terms = [n for n in self.names if n in self.toolbox.case.terms]
+        question = f"Which subscription do you mean? I have terms of service for: {', '.join(with_terms)}."
+        return {"status": "needs_clarification", "answer": question, "citations": [],
+                "steps": self._step(state, "clarify", started, options=with_terms)}
+
     def refuse(self, state: GraphState) -> GraphState:
         started = time.perf_counter()
         if state.get("intent") == "future":
@@ -213,16 +221,18 @@ class TermsGraph:
             return "refuse"
         if state.get("unknown") and not state.get("service"):
             return "refuse"
+        if state.get("intent") == "terms" and not state.get("service"):
+            return "clarify"
         return "retrieve" if state.get("intent") == "terms" else "facts"
 
     def _build(self):
         graph = StateGraph(GraphState)
-        nodes = ["classify", "refuse", "facts", "retrieve", "generate", "verify"]
+        nodes = ["classify", "clarify", "refuse", "facts", "retrieve", "generate", "verify"]
         nodes += ["grade", "rewrite"] if self.gate else []
         for name in nodes:
             graph.add_node(name, getattr(self, name))
         graph.add_edge(START, "classify")
-        graph.add_conditional_edges("classify", self.route, ["refuse", "facts", "retrieve"])
+        graph.add_conditional_edges("classify", self.route, ["clarify", "refuse", "facts", "retrieve"])
         if self.gate:
             graph.add_edge("retrieve", "grade")
             graph.add_conditional_edges("grade", self.after_grade, ["generate", "rewrite", "refuse"])
@@ -230,7 +240,7 @@ class TermsGraph:
         else:
             graph.add_edge("retrieve", "generate")
         graph.add_edge("generate", "verify")
-        for name in ("verify", "facts", "refuse"):
+        for name in ("verify", "facts", "refuse", "clarify"):
             graph.add_edge(name, END)
         return graph.compile()
 
@@ -239,7 +249,9 @@ class TermsGraph:
             self.tracer.event("run_start", question=question, backend=self.backend, gate=self.gate,
                               embedder=self.toolbox.index.embedder.name)
         final = self.app.invoke({"question": question, "steps": []})
-        result = AgentResult(question=question, status="answered" if final.get("status") == "answered" else "refused",
+        status = final.get("status")
+        result = AgentResult(question=question,
+                             status=status if status in ("answered", "needs_clarification") else "refused",
                              answer=final.get("answer", ""), citations=final.get("citations", []),
                              steps=len(final.get("steps", [])), tools_used=[s["node"] for s in final.get("steps", [])],
                              backend=self.backend, run_id=self.tracer.run_id if self.tracer else "")

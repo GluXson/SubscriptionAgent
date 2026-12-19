@@ -76,8 +76,10 @@ def terms_document(sub: Subscription, fetch_online: bool):
 
 
 def prepare(subscriptions: list[Subscription], folder: Path, *, demo: bool = False,
-            fetch_online: bool | None = None, progress: Callable[[str], None] | None = None) -> SessionData:
-    """Builds the session folder and the RAG index (subscriptions + catalog entries + terms of service)."""
+            fetch_online: bool | None = None, progress: Callable[[str], None] | None = None,
+            terms: dict[str, str] | None = None) -> SessionData:
+    """Builds the session folder and the RAG index (subscriptions + catalog entries + terms of service).
+    terms: fixed terms texts by subscription name (the evaluation uses it instead of files or the web)."""
     from core.settings import get_settings
     from tools.scripts.terms_rag.chunking import chunk_text
 
@@ -95,7 +97,13 @@ def prepare(subscriptions: list[Subscription], folder: Path, *, demo: bool = Fal
                             source="catalog"))
         if progress:
             progress(f"Terms of service: {sub.name}")
-        doc = terms_document(sub, fetch)
+        doc = None
+        if terms and sub.name in terms:
+            from types import SimpleNamespace
+
+            doc = SimpleNamespace(text=terms[sub.name], source="eval fixture")
+        else:
+            doc = terms_document(sub, fetch)
         if doc is None:
             data.terms_missing.append(sub.name)
             continue

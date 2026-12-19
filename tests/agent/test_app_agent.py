@@ -16,6 +16,7 @@ import pytest
 os.environ.setdefault("SUBAGENT_EMBEDDER", "hashing")
 
 from agent import planner  # noqa: E402
+from agent.tracing import Tracer  # noqa: E402,F401
 from agent.app_tools import SessionToolbox, ToolInputError  # noqa: E402
 from agent.session import Constraints, prepare, set_goal  # noqa: E402
 from core.models import Subscription, UsageSummary  # noqa: E402
@@ -62,6 +63,13 @@ class FakeUI:
 
     def observed(self, number, decision, observation, summary):
         self.summaries = getattr(self, "summaries", []) + [summary]
+
+    allow = True
+    confirmations = 0
+
+    async def confirm_action(self, text):
+        self.confirmations += 1
+        return self.allow
 
 
 def test_session_index_has_subscriptions_and_catalog(folder):
@@ -300,3 +308,73 @@ def test_previous_runs_are_passed_to_the_agent(folder):
     asyncio.run(planner.run(session, SessionToolbox(folder),
                             planner.AgentLLMPolicy(client, session, planner.RulePolicy(session), previous), FakeUI()))
     assert client.seen[0][1]["previous_runs"] == previous
+
+
+def test_shortlist_is_a_reversible_write_with_statuses(folder):
+    box = SessionToolbox(folder)
+    assert box.shortlist("Tidal")["status"] == "added"
+    assert box.shortlist("tidal")["status"] == "already_exists"
+    assert box.shortlist("Netflux")["status"] == "not_found"
+    assert box.list_subscriptions()["subscriptions"][4]["shortlisted"] is True
+    assert box.shortlist("Tidal", "remove")["status"] == "removed"
+    assert box.shortlist("Tidal", "remove")["status"] == "not_found"
+
+
+def test_sensitive_tool_needs_the_apps_confirmation(folder):
+    box = SessionToolbox(folder)
+    assert box.draft_cancellation("Tidal")["status"] == "confirmation_required"
+    assert box.draft_cancellation("Tidal", confirmation="made-up-by-the-model")["status"] == "confirmation_required"
+    with pytest.raises(Exception):
+        planner.DraftArgs(name="Tidal", confirmation="x")   # the model cannot even pass a confirmation
+
+
+def _drafting_client():
+    return ScriptedClient([
+        {"thought": "the goal asks for help", "tool": "draft_cancellation", "args": {"name": "Tidal"}},
+        {"thought": "check", "tool": "evaluate_scenario", "args": {"cancel": ["Tidal"]}},
+        {"thought": "done", "tool": "finish", "args": {"scenarios": [scenario("Tidal out", ["Tidal"])]}},
+    ])
+
+
+def test_sensitive_action_runs_only_after_the_user_allows_it(folder):
+    from agent.session import SessionData
+
+    session = SessionData.load(folder)
+    ui = FakeUI()
+    ui.allow = True
+    tracer = Tracer("test", enabled=False)
+    run = asyncio.run(planner.run(session, SessionToolbox(folder),
+                                  planner.AgentLLMPolicy(_drafting_client(), session, planner.RulePolicy(session)), ui,
+                                  tracer=tracer, session_folder=folder))
+    assert ui.confirmations == 1 and any("drafted: Tidal" in x for x in ui.summaries)
+    drafts = json.loads((folder / "drafts.json").read_text())
+    assert drafts[0]["name"] == "Tidal" and "nothing was cancelled" in drafts[0]["note"]
+    assert json.loads((folder / "confirmations.json").read_text()) == {}  # one-time token consumed
+    assert run.usage["input_tokens"] == 0 and run.usage["cost_usd"] == 0.0 and "wall_ms" in run.usage
+    end = [e for e in tracer.events if e["event"] == "run_end"][0]
+    assert "usage_total" in end
+
+
+def test_declined_sensitive_action_is_not_executed(folder):
+    from agent.session import SessionData
+
+    session = SessionData.load(folder)
+    ui = FakeUI()
+    ui.allow = False
+    asyncio.run(planner.run(session, SessionToolbox(folder),
+                            planner.AgentLLMPolicy(_drafting_client(), session, planner.RulePolicy(session)), ui,
+                            session_folder=folder))
+    assert any("declined_by_user" in x for x in ui.summaries) and not (folder / "drafts.json").exists()
+
+
+def test_graph_asks_when_the_question_names_no_subscription():
+    from agent.case import Case
+    from agent.graph import TermsGraph
+    from agent.retrieval import HashingEmbedder, TermsIndex
+    from agent.toolbox import LocalToolbox
+
+    case = Case.from_file()
+    result = TermsGraph(LocalToolbox(case, TermsIndex(case.terms, HashingEmbedder()))).ask(
+        "Is there a penalty for cancelling early?")
+    assert result.status == "needs_clarification" and "Which subscription" in result.answer
+    assert result.tools_used == ["classify", "clarify"]

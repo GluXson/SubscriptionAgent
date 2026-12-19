@@ -64,6 +64,10 @@ def run(question: str, toolbox: Toolbox, policy: Policy, *, max_steps: int = MAX
         started = time.perf_counter()
         try:
             decision, meta = policy.decide(question, history, max_steps - step + 1)
+            if "usage" not in meta:
+                from agent.llm import OFFLINE_USAGE
+
+                meta["usage"] = dict(OFFLINE_USAGE)
         except PolicyError as error:
             tracer.event("policy_error", step=step, error=str(error))
             break

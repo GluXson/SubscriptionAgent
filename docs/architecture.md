@@ -8,39 +8,40 @@ Mermaid sketch (renders on GitHub):
 ```mermaid
 flowchart LR
   subgraph U[Untrusted input - data, never instructions]
-    Q[User text] ; F[Images / PDFs] ; H[Browser history] ; T[Terms of service]
+    Q[User text] ; F[Images / PDFs] ; H[Browser history] ; T[Terms of service] ; W[Web pages]
   end
   subgraph APP[App process - Python decides]
-    UI[NiceGUI chat] --> P[Fixed pipeline] --> R[Tool registry + hooks] --> TS[21 tools]
-    UI --> L[Bounded agent loop] --> TB[Read-only agent tools]
-    UI --> V[Visual path: NextAction]
-    G[LangGraph workflow] --> TB
-    TB --> FE[FastEmbed index]
+    UI[NiceGUI chat + agent panel] --> P[PIPELINE: history > files > manual > summary > 2 goal suggestions]
+    P --> R1[RAG 1: catalog index] ; P --> R2[RAG 2: session index]
+    UI -- goal --> L[AGENT LOOP agent/planner.py]
+    L --> C[Python checks on finish]
+    L -. ask_user / confirm_action .-> UI
   end
-  subgraph MCP[Local MCP server - stdio, read-only]
-    M[5 tools]
+  subgraph MCP[MCP session server - stdio, no port]
+    M[read-only tools + shortlist + draft_cancellation + review_scenarios]
   end
   subgraph LLM[Model runtime - proposes, never acts]
-    O[Ollama + Qwen 3.5]
+    FM[Fast pipeline model] ; AM[Agent model] ; VM[Vision model]
   end
-  Q --> UI ; F --> UI ; H --> P ; T --> FE
-  L -. --tools mcp .-> M --> TB
-  L -- Decision JSON --> O ; G -- classify/answer JSON --> O ; V -- NextAction JSON --> O ; TS -- narrow tasks --> O
+  Q --> UI ; F --> P ; H --> P ; T --> R2 ; W --> M
+  P --> FM ; P --> VM ; L -- Decision JSON --> AM ; L -- validated call --> M ; M --> R2 ; M --> FM
 ```
+
+The course CLI (`python -m agent`: bounded loop, LangGraph, visual path, `mcp_server/server.py`) runs on the fixed
+fictional case in `eval/fixtures/` and is described in the README.
 
 ## Components
 
 | component | file | role |
 |---|---|---|
-| Fixed pipeline | `main.py` | history -> files -> manual -> summary -> goal -> sliders -> two variants (unchanged order) |
-| Tool registry | `core/registry.py`, `tools/hooks/` | every tool call: input/output validation, cache, redaction, trace, progress |
-| Bounded agent loop | `agent/loop.py`, `agent/policy.py` | the model picks the next tool; results decide the next step; max 6 steps |
-| Agent tools | `agent/toolbox.py` | `list_subscriptions`, `get_subscription`, `cost_summary` (reuses the `report` tool), `find_overlaps`, `search_terms` |
-| MCP server | `mcp_server/server.py`, `agent/mcp_client.py` | the same tools over stdio for any MCP client |
-| LangGraph workflow | `agent/graph.py` | classify -> retrieve -> grade -> generate -> verify, with rewrite and refuse branches |
-| Retrieval | `agent/retrieval.py` | FastEmbed `BAAI/bge-small-en-v1.5`; hashing fallback only when the model cannot be loaded |
-| Visual path | `agent/vision.py` | the vision model proposes one `NextAction`; Pydantic + business checks; user confirms |
-| Traces | `agent/tracing.py` | JSONL per run in `traces/` |
+| Pipeline | `main.py` (up to the goal), `tools/`, `llm/tasks/` | history -> files -> manual -> summary -> two goal suggestions; the fast pipeline model does narrow tasks, the user approves every list |
+| RAG 1 | `core/rag.py`, `tools/scripts/detect_subscriptions.py` | unknown history domains get the most similar catalog services as reference before the model classifies them |
+| RAG 2 | `agent/session.py` | after the summary: one index over the subscriptions, their catalog entries and terms of service |
+| Agent loop | `agent/planner.py`, `agent/prompts/app_agent.md` | the agent model picks the next tool (max 12 steps); `ask_user` (1-8 variables it defines), `finish` (1-3 scenarios) |
+| Session tools | `agent/app_tools.py`, `mcp_server/session_server.py` | read-only: `list_subscriptions`, `group_services`, `compare_value`, `search_terms`, `web_search`, `evaluate_scenario`; reversible write: `shortlist`; sensitive (mock): `draft_cancellation`; `review_scenarios` (called by the loop) |
+| Answer checks | `agent/planner.py` (`validate_finish`) + `review_scenarios` | coverage, at least one cancellation, distinct scenarios (Jaccard < 0.75), a why per cancellation, evaluated without violations, grounded numbers; then a review against the goal (rules + fast model), max 2 fix rounds |
+| Course CLI | `agent/loop.py`, `agent/graph.py`, `agent/vision.py`, `mcp_server/server.py` | bounded loop, LangGraph with clarify / rewrite / refuse branches, visual NextAction |
+| Traces | `agent/tracing.py` | JSONL per run; every run_end has `usage_total` (provider, tokens, model time, cost, wall time) |
 
 ## Trust boundaries
 
@@ -49,10 +50,13 @@ flowchart LR
 | User / documents -> app | questions, images, PDFs, history, terms | treated as data; every prompt says so; images can only lead to `add_subscription`, `ask_user` or `ignore`; instruction-like text in images is flagged (`injection_suspected`) |
 | App -> model | prompts with data | model runs locally (127.0.0.1); no data leaves the computer |
 | Model -> app | proposals (Decision, Classification, Grounded, NextAction) | JSON-schema constrained output, then Pydantic validation; invalid output is fed back, never executed; after the retry budget a deterministic fallback runs |
-| Agent -> tools | tool calls | per-tool argument models (`extra="forbid"`), read-only tools only, duplicate-call guard, step budget |
+| Agent -> tools | tool calls | per-tool argument models (`extra="forbid"`), step budget; read-only tools, one reversible write (`shortlist`, session folder only) and one sensitive mock action (`draft_cancellation`) |
+| Agent -> sensitive action | `draft_cancellation` | the server returns `confirmation_required`; the APP asks the user and writes a one-time token; the model has no argument to claim consent; a declined action is reported as `declined_by_user` |
+| Agent -> web | `web_search` | Python allow-list (Wikipedia + the domains of the user's services from the catalog), redirects re-checked, page text is data; can be turned off (`agent.web_search`) |
 | Agent -> user | answers | accepted only if citations exist and every number appears in an observation (loop) or the quote is in a gated, same-service chunk (graph); otherwise refuse |
 | App <-> MCP server | JSON-RPC over stdio | separate process, no network port, read-only tools annotated `readOnlyHint`, arguments validated by the SDK and again by the agent |
 | Visual path -> state | adding a subscription | never automatic: `requires_confirmation=true`; amount must be in the evidence and in OCR text when available |
 | Logs -> repository | traces | `redact()` removes emails, long numbers and URL parameters; app logs (`logs/`) and ad-hoc CLI traces (`traces/cli`) are git-ignored; only fixture-based traces are committed |
 
-Nothing in the system can cancel, pay for or change a subscription: "the agent only recommends".
+Nothing in the system can cancel, pay for or change a subscription: "the agent only recommends". The only
+sensitive action prepares a reminder in the session folder, after the user's explicit "Allow".

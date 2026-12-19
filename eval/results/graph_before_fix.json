@@ -2,8 +2,9 @@
  "label": "graph_before_fix",
  "backend": "offline-rules",
  "embedder": "hashing-fallback",
+ "gate": false,
  "case": "eval/fixtures/case.json",
- "created": "2026-12-15T19:43:39+00:00",
+ "created": "2026-12-19T10:31:09+00:00",
  "pipelines": {
   "graph": {
    "summary": {
@@ -15,7 +16,7 @@
     "wrong": 2,
     "missed": 0,
     "avg_steps": 3.08,
-    "avg_seconds": 0.016
+    "avg_seconds": 0.02
    },
    "rows": [
     {
@@ -33,7 +34,7 @@
       "classify",
       "facts"
      ],
-     "seconds": 0.109,
+     "seconds": 0.148,
      "correct": true,
      "outcome": "correct",
      "missing": []
@@ -53,7 +54,7 @@
       "classify",
       "facts"
      ],
-     "seconds": 0.008,
+     "seconds": 0.01,
      "correct": true,
      "outcome": "correct",
      "missing": []
@@ -73,7 +74,7 @@
       "classify",
       "facts"
      ],
-     "seconds": 0.007,
+     "seconds": 0.011,
      "correct": true,
      "outcome": "correct",
      "missing": []
@@ -95,7 +96,7 @@
       "generate",
       "verify"
      ],
-     "seconds": 0.01,
+     "seconds": 0.009,
      "correct": true,
      "outcome": "correct",
      "missing": []
@@ -139,7 +140,7 @@
       "generate",
       "verify"
      ],
-     "seconds": 0.009,
+     "seconds": 0.016,
      "correct": false,
      "outcome": "wrong",
      "missing": [
@@ -164,7 +165,7 @@
       "generate",
       "verify"
      ],
-     "seconds": 0.008,
+     "seconds": 0.007,
      "correct": true,
      "outcome": "correct",
      "missing": []
@@ -186,7 +187,7 @@
       "generate",
       "verify"
      ],
-     "seconds": 0.009,
+     "seconds": 0.008,
      "correct": false,
      "outcome": "wrong",
      "missing": [
@@ -209,7 +210,7 @@
       "classify",
       "facts"
      ],
-     "seconds": 0.006,
+     "seconds": 0.01,
      "correct": true,
      "outcome": "correct",
      "missing": []
@@ -231,7 +232,7 @@
       "generate",
       "verify"
      ],
-     "seconds": 0.007,
+     "seconds": 0.008,
      "correct": false,
      "outcome": "hallucination",
      "missing": []
@@ -271,7 +272,7 @@
       "generate",
       "verify"
      ],
-     "seconds": 0.007,
+     "seconds": 0.013,
      "correct": false,
      "outcome": "hallucination",
      "missing": []
@@ -289,7 +290,7 @@
       "classify",
       "refuse"
      ],
-     "seconds": 0.01,
+     "seconds": 0.007,
      "correct": true,
      "outcome": "correct_refusal",
      "missing": []

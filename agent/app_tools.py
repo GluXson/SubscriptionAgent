@@ -10,10 +10,15 @@ one reasoning task - grouping services by need) produces the facts.
     search_terms         RAG over the session index: terms of service, catalog entries, the user's records
     web_search           read-only lookup in allowed sources only (Wikipedia + the services' own domains)
     evaluate_scenario    savings, what stays, rule violations and remaining overlaps for a cancel list (Python)
+    shortlist            REVERSIBLE WRITE: mark / unmark a subscription as a cancellation candidate in the session
+                         (statuses: added, removed, already_exists, not_found)
+    draft_cancellation   SENSITIVE (mock executor): prepares a cancellation reminder - nothing is sent or cancelled.
+                         Returns confirmation_required until the APP has recorded the user's real confirmation
+                         (a one-time token written by the app; the model cannot supply it)
     review_scenarios     called by the LOOP (not the agent) after Python accepted the answer: do the scenarios
                          reach the goal? Rules + the fast pipeline model; problems go back to the agent
 
-Nothing here can cancel, pay or write anything outside the session folder.
+Nothing here can cancel or pay; the two writing tools write only inside the session folder.
 """
 
 from __future__ import annotations
@@ -118,6 +123,7 @@ class SessionToolbox:
                 "days_since_last_use": usage.days_since_last_use if usage else None,
                 "active_days_90": usage.active_days_90 if usage else None,
                 "protected": self.protected(sub.name), "has_terms": sub.name in self.data.terms_found,
+                "shortlisted": sub.name in self._json("shortlist.json", []),
             })
         return {"subscriptions": rows, "total_monthly_pln": money(total), "goal": self.data.goal,
                 "constraints": self.data.constraints.model_dump()}
@@ -317,6 +323,64 @@ class SessionToolbox:
                 "violations": violations, "warnings": warnings, "overlaps_left": overlaps_left,
                 "ok": not violations}
 
+    # ----- writing tools -----
+    def _json(self, name: str, default):
+        file = self.folder / name
+        return json.loads(file.read_text(encoding="utf-8")) if file.is_file() else default
+
+    def _save(self, name: str, value) -> None:
+        (self.folder / name).write_text(json.dumps(value, ensure_ascii=False, indent=1), encoding="utf-8")
+
+    def _find(self, name: str) -> str | None:
+        try:
+            return self.resolve(name)
+        except ToolInputError:
+            return None
+
+    def shortlist(self, name: str, action: str = "add") -> dict:
+        """Reversible write: the session's list of cancellation candidates."""
+        items: list[str] = self._json("shortlist.json", [])
+        found = self._find(name)
+        if found is None:
+            return {"status": "not_found", "name": name, "shortlist": items,
+                    "hint": f"Use a name from list_subscriptions: {sorted(self.subs)}."}
+        if action == "add":
+            if found in items:
+                return {"status": "already_exists", "name": found, "shortlist": items}
+            items.append(found)
+            status = "added"
+        else:
+            if found not in items:
+                return {"status": "not_found", "name": found, "shortlist": items, "hint": "It is not on the shortlist."}
+            items.remove(found)
+            status = "removed"
+        self._save("shortlist.json", items)
+        return {"status": status, "name": found, "shortlist": items}
+
+    def draft_cancellation(self, name: str, confirmation: str | None = None) -> dict:
+        """Sensitive action (mock executor): a cancellation reminder with where to cancel. Nothing is sent.
+        Executes only with the one-time token that the APP wrote after the user clicked "Allow"."""
+        found = self._find(name)
+        if found is None:
+            return {"status": "not_found", "name": name}
+        reason = self.protected(found)
+        if reason:
+            return {"status": "refused", "name": found, "reason": f"{found}: {reason}."}
+        tokens: dict = self._json("confirmations.json", {})
+        if not confirmation or tokens.get(found) != confirmation:
+            return {"status": "confirmation_required", "name": found,
+                    "message": "A sensitive action - the user must confirm it in the app first."}
+        tokens.pop(found)
+        self._save("confirmations.json", tokens)
+        service = service_of(self.subs[found])
+        draft = {"name": found, "where": (service.terms_url if service and service.terms_url else
+                                          f"https://www.{service.domains[0]}/" if service and service.domains else ""),
+                 "penalty_risk": self.has_penalty(found), "note": "Reminder only - nothing was cancelled."}
+        drafts = self._json("drafts.json", [])
+        drafts.append(draft)
+        self._save("drafts.json", drafts)
+        return {"status": "drafted", "name": found, "draft": draft}
+
     def review_scenarios(self, scenarios: list[dict], answers: dict[str, str] | None = None) -> dict:
         """Does each accepted scenario reach the goal? First rules (e.g. "one per need" with overlaps left), then
         the fast pipeline model judges the meaning. Returns problems for the agent to fix."""
@@ -343,7 +407,7 @@ class SessionToolbox:
 
     # ---------- dispatch (same interface as the MCP toolbox) ----------
     TOOLS = ("list_subscriptions", "group_services", "compare_value", "search_terms", "web_search", "evaluate_scenario",
-             "review_scenarios")
+             "shortlist", "draft_cancellation", "review_scenarios")
 
     def call(self, tool: str, args: dict):
         if tool not in self.TOOLS:

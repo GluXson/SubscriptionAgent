@@ -25,6 +25,10 @@ How to work:
    - compare_value to compare cost against use (PLN per active day; lower = better value) and cheaper plans,
    - search_terms for terms of service (notice periods, penalties, refunds),
    - web_search only when you need what a platform offers and the other tools do not say.
+   - shortlist to mark (or unmark) cancellation candidates while you analyse - it is reversible; react to its
+     status (already_exists, not_found),
+   - draft_cancellation ONLY when the goal asks for help with cancelling a service: the app then asks the user
+     to confirm; if the observation says declined_by_user, do not try again.
 4. Build candidate scenarios that follow from the goal and the answers. Check EVERY candidate with
    evaluate_scenario (the exact cancel list). Fix or drop a candidate that has violations.
 5. Finish with "finish": YOU choose how many scenarios, 1 to 3. Each scenario:

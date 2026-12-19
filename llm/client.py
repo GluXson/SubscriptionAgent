@@ -55,6 +55,7 @@ class OllamaClient:
         self._known: set[str] = set()
         self._no_think: set[str] = set()
         self._pull_lock = threading.Lock()
+        self.usage_log: list[dict] = []  # one entry per chat call: tokens and time (local Ollama: 0 USD)
 
     def _post(self, path: str, body: dict, timeout: float | None = None) -> dict:
         try:
@@ -175,6 +176,8 @@ class OllamaClient:
             cache_file = paths.cache_dir("llm") / f"{key}.json"
             if cache_file.is_file():
                 log_event("llm_call", task=task, model=model, cached=True)
+                self.usage_log.append({"model": model, "task": task, "input_tokens": 0, "output_tokens": 0,
+                                       "model_ms": 0.0, "cached": True})
                 return json.loads(cache_file.read_text(encoding="utf-8"))["content"]
 
         self.ensure_model(model)
@@ -193,6 +196,9 @@ class OllamaClient:
         if payload.get("done_reason") == "length":
             raise LLMError("Answer cut off by the length limit.")
 
+        self.usage_log.append({"model": model, "task": task, "input_tokens": payload.get("prompt_eval_count", 0),
+                               "output_tokens": payload.get("eval_count", 0),
+                               "model_ms": round((time.perf_counter() - started) * 1000, 1)})
         log_event(
             "llm_call", task=task, model=model, cached=False,
             input_tokens=payload.get("prompt_eval_count", 0),

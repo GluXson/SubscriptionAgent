@@ -45,10 +45,12 @@ from agent.tracing import Tracer
 from core.models import Decision, Selection, Variant, Verification
 from core.textutil import fold, numbers_in
 
-REMOTE = ("list_subscriptions", "group_services", "compare_value", "search_terms", "web_search", "evaluate_scenario")
+REMOTE = ("list_subscriptions", "group_services", "compare_value", "search_terms", "web_search", "evaluate_scenario",
+          "shortlist", "draft_cancellation")
+SENSITIVE = ("draft_cancellation",)
 LOCAL = ("ask_user", "finish")
 AppTool = Literal["list_subscriptions", "group_services", "compare_value", "search_terms", "web_search",
-                  "evaluate_scenario", "ask_user", "finish"]
+                  "evaluate_scenario", "shortlist", "draft_cancellation", "ask_user", "finish"]
 LEVELS = ["not necessarily", "rather not", "neutral", "rather yes", "mostly"]
 
 
@@ -96,6 +98,18 @@ class WebSearchArgs(BaseModel):
     service: str | None = Field(default=None, max_length=60)
 
 
+class ShortlistArgs(BaseModel):
+    model_config = {"extra": "forbid"}
+    name: str = Field(min_length=1, max_length=60)
+    action: Literal["add", "remove"] = "add"
+
+
+class DraftArgs(BaseModel):
+    """No confirmation field: only the app can confirm (the model cannot claim the user agreed)."""
+    model_config = {"extra": "forbid"}
+    name: str = Field(min_length=1, max_length=60)
+
+
 class EvaluateArgs(BaseModel):
     model_config = {"extra": "forbid"}
     cancel: list[str] = Field(max_length=40)
@@ -119,6 +133,7 @@ class FinishArgs(BaseModel):
 ARGS: dict[str, type[BaseModel]] = {
     "list_subscriptions": NoArgs, "group_services": NoArgs, "compare_value": CompareValueArgs,
     "search_terms": SearchArgs, "web_search": WebSearchArgs, "evaluate_scenario": EvaluateArgs,
+    "shortlist": ShortlistArgs, "draft_cancellation": DraftArgs,
     "ask_user": AskUserArgs, "finish": FinishArgs,
 }
 SPECS = {
@@ -130,6 +145,10 @@ SPECS = {
     "web_search": "Look something up in allowed sources only (Wikipedia, the service's own site).",
     "evaluate_scenario": "Check a cancel list: savings, what stays, violated rules, remaining overlaps. "
                          "Every scenario you propose must pass it first.",
+    "shortlist": "Reversible: add/remove a subscription on the list of cancellation candidates "
+                 "(statuses added, removed, already_exists, not_found).",
+    "draft_cancellation": "SENSITIVE: prepare a cancellation reminder for one subscription - only when the user's "
+                          "goal asks for help with cancelling. The app asks the user to confirm; nothing is cancelled.",
     "ask_user": "Only if the goal is not specific enough: define 1-8 variables (key, question, help); the user "
                 "answers each on the fixed scale not necessarily / rather not / neutral / rather yes / mostly. Once.",
     "finish": "End with 1-3 scenarios - you choose how many (title, cancel, keep, reason, why per cancelled "
@@ -158,6 +177,7 @@ class AgentRun:
     answers: dict[str, dict] = field(default_factory=dict)
     log: list[str] = field(default_factory=list)
     note: str = ""
+    usage: dict = field(default_factory=dict)  # provider, tokens, model time, cost, wall time
 
 
 class AgentUI(Protocol):
@@ -166,6 +186,8 @@ class AgentUI(Protocol):
     def step(self, number: int, decision: PlanDecision) -> None: ...
 
     def observed(self, number: int, decision: PlanDecision, observation: Observation, summary: str) -> None: ...
+
+    async def confirm_action(self, text: str) -> bool: ...
 
 
 # ---------------- helpers ----------------
@@ -326,8 +348,9 @@ class RulePolicy:
 
     def _candidates(self, history: History) -> list[tuple[str, list[str]]]:
         rows = {r["name"]: r for r in _last(history, "list_subscriptions").content["subscriptions"]}
-        compare = {r["name"]: r for r in _last(history, "compare_value").content["services"]}
-        groups = _last(history, "group_services").content["groups"]
+        compared, grouped = _last(history, "compare_value"), _last(history, "group_services")
+        compare = {r["name"]: r for r in compared.content["services"]} if compared else {}
+        groups = grouped.content["groups"] if grouped else []  # a failed tool: decide without it
         answers = {k: v["value"] for k, v in (_last(history, "ask_user").content or {}).get("answers", {}).items()} \
             if _last(history, "ask_user") else {}
         avoid = self.session.constraints.avoid_penalties
@@ -369,12 +392,18 @@ class RulePolicy:
         if not any(d.tool == "ask_user" for d, _ in history):
             return PlanDecision(thought="The goal leaves the weights open - ask what matters.", tool="ask_user",
                                 args={"questions": self._questions()}), {}
-        if _last(history, "group_services") is None:
+        failed = {d.tool for d, o in history if not o.ok}
+        if _last(history, "group_services") is None and "group_services" not in failed:
             return PlanDecision(thought="Find services that replace each other.", tool="group_services"), {}
-        if _last(history, "compare_value") is None:
+        if _last(history, "compare_value") is None and "compare_value" not in failed:
             names = [r["name"] for r in _last(history, "list_subscriptions").content["subscriptions"]][:10]
             return PlanDecision(thought="Compare cost against use for every service.", tool="compare_value",
                                 args={"names": names}), {}
+        compared = _last(history, "compare_value")
+        worst = compared.content.get("highest_coefficient") if compared else None
+        if worst and not any(d.tool == "shortlist" for d, _ in history):
+            return PlanDecision(thought=f"{worst} gives the least per active day - mark it as a candidate.",
+                                tool="shortlist", args={"name": worst, "action": "add"}), {}
         candidates = self._candidates(history)
         done = evaluations(history)
         for title, cancel in candidates:
@@ -393,7 +422,7 @@ class RulePolicy:
             for name in evaluation["cancel"]:
                 row = next(r for r in _last(history, "list_subscriptions").content["subscriptions"] if r["name"] == name)
                 if row["active_days_90"] is not None and row["active_days_90"] <= 10:
-                    why[name] = f"Rarely used: {row['active_days_90']} active days in the last 90."
+                    why[name] = f"Rarely used: only {row['active_days_90']} active days in the last three months."
                 else:
                     why[name] = "Another service covers the same need with better value."
             scenarios.append({"title": title, "cancel": evaluation["cancel"],
@@ -434,17 +463,19 @@ class AgentLLMPolicy:
         }
 
     def decide(self, goal: str, history: History, steps_left: int) -> tuple[PlanDecision, dict]:
-        from agent.llm import chat_json, prompt
+        from agent.llm import chat_json, prompt, usage_mark, usage_since
         from llm.client import LLMError
 
+        mark = usage_mark(self.client)
         try:
             decision, raws, errors = chat_json(self.client, prompt("app_agent"), self._payload(goal, history, steps_left),
                                                PlanDecision, task="app_agent", model=self.client.agent_model,
                                                max_tokens=1200)
-            return decision, {"raw": raws[-1], "schema_errors": errors}
+            return decision, {"raw": raws[-1], "schema_errors": errors, "usage": usage_since(self.client, mark)}
         except LLMError as error:
             decision, _ = self.fallback.decide(goal, history, steps_left)
-            return decision, {"fallback": self.fallback.name, "llm_error": str(error)}
+            return decision, {"fallback": self.fallback.name, "llm_error": str(error),
+                              "usage": usage_since(self.client, mark)}
 
 
 # ---------------- the loop ----------------
@@ -473,11 +504,19 @@ def summarize(decision: PlanDecision, observation: Observation) -> str:
         return ", ".join(f"{a['question']} {a['label']}" for a in c["answers"].values())
     if tool == "finish":
         return f"accepted {c['accepted']} scenario(s)"
+    if tool in ("shortlist", "draft_cancellation"):
+        extra = f" (shortlist: {', '.join(c['shortlist']) or 'empty'})" if "shortlist" in c else ""
+        return f"{c.get('status')}: {c.get('name', '')}{extra}" + (f" - {c['reason']}" if c.get("reason") else "")
     return ""
 
 
 async def run(session: SessionData, toolbox, policy, ui: AgentUI, *, max_steps: int = 12,
-              tracer: Tracer | None = None, max_similarity: float = 0.75, review_rounds: int = 2) -> AgentRun:
+              tracer: Tracer | None = None, max_similarity: float = 0.75, review_rounds: int = 2,
+              session_folder=None) -> AgentRun:
+    """session_folder: where the app records the user's confirmations for sensitive tools."""
+    from pathlib import Path
+
+    session_folder = Path(session_folder or getattr(toolbox, "folder", ".") or ".")
     tracer = tracer or Tracer("app", enabled=False)
     goal = session.goal
     known = [s.name for s in session.subscriptions]
@@ -494,13 +533,18 @@ async def run(session: SessionData, toolbox, policy, ui: AgentUI, *, max_steps: 
         tracer.event("run_end", status="finished", steps=step, scenarios=[v.selection.title for v in variants],
                      review_notes=review_notes or [])
         return AgentRun("finished" if current is policy else "fallback", variants, step, policy.name, answers,
-                        log, note)
+                        log, note, {**tracer.totals, "wall_ms": round((time.perf_counter() - run_started) * 1000, 1)})
 
+    run_started = time.perf_counter()
     step, limit = 0, max_steps
     while step < limit:
         step += 1
         started = time.perf_counter()
         decision, meta = await asyncio.to_thread(current.decide, goal, history, limit - step + 1)
+        if "usage" not in meta:
+            from agent.llm import OFFLINE_USAGE
+
+            meta["usage"] = dict(OFFLINE_USAGE)
         obs_id = f"obs-{step}"
         tracer.event("decision", step=step, tool=decision.tool, args=decision.args, thought=decision.thought,
                      decide_ms=round((time.perf_counter() - started) * 1000, 1), **meta)
@@ -571,6 +615,34 @@ async def run(session: SessionData, toolbox, policy, ui: AgentUI, *, max_steps: 
             variants = build_variants(accepted, session, history, source, problems)
             observe(True, {"accepted": len(variants), "review": review})
             return done(variants, step, problems)
+
+        if decision.tool in SENSITIVE:
+            # the server refuses without the app's token; the APP asks the user - the model's word is not enough
+            try:
+                first = await asyncio.to_thread(toolbox.call, decision.tool, args.model_dump())
+                if first.get("status") == "confirmation_required":
+                    allowed = await ui.confirm_action(
+                        f"The agent wants to prepare a cancellation reminder for {first['name']} (nothing will be "
+                        "cancelled or sent). Allow?")
+                    if allowed:
+                        import secrets
+
+                        token = secrets.token_hex(8)
+                        file = session_folder / "confirmations.json"
+                        tokens = json.loads(file.read_text(encoding="utf-8")) if file.is_file() else {}
+                        tokens[first["name"]] = token
+                        file.write_text(json.dumps(tokens), encoding="utf-8")
+                        content = await asyncio.to_thread(toolbox.call, decision.tool,
+                                                          {**args.model_dump(), "confirmation": token})
+                    else:
+                        content = {"status": "declined_by_user", "name": first["name"],
+                                   "message": "The user did not allow it - do not try again."}
+                    observe(True, {"confirmation": "required", **content})
+                else:
+                    observe(True, first)
+            except Exception as error:  # noqa: BLE001
+                observe(False, error=f"{type(error).__name__}: {str(error)[:300]}")
+            continue
 
         try:
             content = await asyncio.to_thread(toolbox.call, decision.tool, args.model_dump(exclude_none=True))

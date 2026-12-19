@@ -80,6 +80,8 @@ when no Ollama runs, it starts the app's own Ollama from `runtime/` (downloading
 ```
 uv run python -m eval.run_eval              # 13 questions (4 unanswerable): loop, loop via MCP, graph
 uv run python -m eval.run_vision_eval       # 9 images incl. a prompt injection
+uv run python -m eval.run_app_eval          # the app's agent loop: 7 cases / 15 runs (normal x3, ambiguous,
+                                            # tool failure, prompt injection, unauthorized action); add --backend ollama
 uv run python -m pytest tests/agent         # agent guarantees: budget, validation, duplicates, grounding, gate, MCP
 ```
 

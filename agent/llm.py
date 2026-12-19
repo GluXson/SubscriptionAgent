@@ -49,11 +49,31 @@ def connect(base_url: str | None = None, model: str | None = None) -> OllamaClie
         if not qwen:
             return None
         client.model = qwen[-1]
+    client.agent_model = client.model
     client.vision_model = client.model if settings.vision_model in ("auto", "") else settings.vision_model
     return client
 
 
 _runtime = None
+
+OFFLINE_USAGE = {"provider": "none (offline rules)", "calls": 0, "input_tokens": 0, "output_tokens": 0,
+                 "model_ms": 0.0, "cost_usd": 0.0}
+
+
+def usage_mark(client) -> int:
+    return len(getattr(client, "usage_log", []) or [])
+
+
+def usage_since(client, mark: int) -> dict:
+    """Tokens and model time of the chat calls since `mark` (local Ollama: 0 USD)."""
+    if client is None:
+        return dict(OFFLINE_USAGE)
+    calls = (getattr(client, "usage_log", []) or [])[mark:]
+    kind = "ollama (local)" if isinstance(client, OllamaClient) else f"scripted ({type(client).__name__})"
+    return {"provider": f"{kind} {calls[-1]['model'] if calls else getattr(client, 'model', '')}".strip(),
+            "calls": len(calls), "input_tokens": sum(c["input_tokens"] for c in calls),
+            "output_tokens": sum(c["output_tokens"] for c in calls),
+            "model_ms": round(sum(c["model_ms"] for c in calls), 1), "cost_usd": 0.0}
 
 
 def start_local_runtime(model: str | None = None) -> OllamaClient | None:

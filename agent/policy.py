@@ -140,10 +140,13 @@ class LLMPolicy:
                 "id": o.id, "ok": o.ok, "error": o.error,
                 "content": json.loads(json.dumps(o.content, default=str))}} for d, o in history],
         }
+        from agent.llm import usage_mark, usage_since
+
+        mark = usage_mark(self.client)
         try:
             decision, raws, errors = chat_json(self.client, prompt("agent_loop"), payload, Decision,
                                                task="agent_loop", max_tokens=500)
-            return decision, {"raw": raws[-1], "schema_errors": errors}
+            return decision, {"raw": raws[-1], "schema_errors": errors, "usage": usage_since(self.client, mark)}
         except LLMError as error:
             if self.fallback is None:
                 raise PolicyError(str(error)) from error

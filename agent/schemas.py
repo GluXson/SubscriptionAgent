@@ -104,7 +104,7 @@ class Observation(BaseModel):
 
 class AgentResult(BaseModel):
     question: str
-    status: Literal["answered", "refused", "budget_exhausted"]
+    status: Literal["answered", "refused", "budget_exhausted", "needs_clarification"]
     answer: str
     citations: list[str] = Field(default_factory=list)
     steps: int = 0

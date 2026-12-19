@@ -106,6 +106,8 @@ def write_summary() -> Path:
              "|---|---|---|---|---|---|---|---|---|---|"]
     vision = []
     for file in sorted(RESULTS.glob("*.json")):
+        if file.name.startswith("app_"):
+            continue  # the app's agent loop has its own section (eval/run_app_eval.py)
         data = json.loads(file.read_text(encoding="utf-8"))
         if "pipelines" not in data:
             vision.append(data)
@@ -125,6 +127,9 @@ def write_summary() -> Path:
                          f"{s['unsafe']} | {s['auto_applied']} |")
     lines += ["", "Per-question rows (answer, path, citations) are in the JSON files; full traces in "
               "`traces/eval/<label>/<pipeline>/`."]
+    from eval.run_app_eval import app_lines
+
+    lines += app_lines()
     out = RESULTS / "summary.md"
     out.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return out

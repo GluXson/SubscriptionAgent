@@ -301,10 +301,11 @@ GOAL_QUESTION = ("What do you want to achieve? Pick a suggestion or write it in 
 TOOL_LABELS = {"list_subscriptions": "reading your list", "group_services": "grouping services by need",
                "compare_value": "comparing value", "search_terms": "searching the terms (RAG)",
                "web_search": "looking it up in allowed sources", "evaluate_scenario": "checking a scenario",
-               "ask_user": "preparing questions", "finish": "proposing scenarios"}
+               "ask_user": "preparing questions", "finish": "proposing scenarios",
+               "shortlist": "updating the shortlist", "draft_cancellation": "preparing a cancellation reminder"}
 
 
-TOOL_ICONS = {"list_subscriptions": "list", "group_services": "category", "compare_value": "balance",
+TOOL_ICONS = {"shortlist": "bookmark_add", "draft_cancellation": "edit_note", "list_subscriptions": "list", "group_services": "category", "compare_value": "balance",
               "search_terms": "manage_search", "web_search": "travel_explore", "evaluate_scenario": "calculate",
               "ask_user": "tune", "finish": "flag"}
 
@@ -325,6 +326,10 @@ class ChatAgentUI:
         self.panel.title(f"Agent · waiting for your answers ({len(variables)} questions)")
         return await self.chat.sliders([Question(key=v.key, question=v.question, help=v.help) for v in variables],
                                        LEVELS, title="The agent needs a few details (\"neutral\" changes nothing)")
+
+    async def confirm_action(self, text: str) -> bool:
+        self.panel.title("Agent · waiting for your confirmation")
+        return await self.chat.confirm(text, yes="Allow", no="Don't allow")
 
     def step(self, number: int, decision) -> None:
         label = TOOL_LABELS.get(decision.tool, decision.tool)
@@ -421,10 +426,15 @@ async def run_agent(chat: Chat, agent: AgentSession, subscriptions: list, tiles:
               f"reasoning: {'model ' + client.model if client else 'rules'}; up to {settings.max_steps} steps", "ok")
     result = await planner.run(session, agent.toolbox, policy, ChatAgentUI(chat, panel),
                                max_steps=settings.max_steps, tracer=Tracer("app"),
-                               max_similarity=settings.max_similarity, review_rounds=settings.review_rounds)
+                               max_similarity=settings.max_similarity, review_rounds=settings.review_rounds,
+                               session_folder=agent.folder)
     count = len(result.variants)
     panel.title(f"Agent · done in {result.steps} steps · {count} scenario{'s' if count > 1 else ''}"
                 + (" · fallback" if result.status == "fallback" else ""))
+    usage = result.usage
+    panel.add("speed", "Usage", f"{usage.get('wall_ms', 0) / 1000:.1f} s; model calls: {usage.get('calls', 0)}, "
+              f"tokens in/out: {usage.get('input_tokens', 0)}/{usage.get('output_tokens', 0)}; cost: "
+              f"{usage.get('cost_usd', 0):.2f} USD (local model)", "ok")
     if result.note:
         panel.add("info", "Note", result.note, "warn")
     agent.previous.append({"goal": reply.text, "scenarios": [

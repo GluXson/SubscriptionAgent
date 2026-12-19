@@ -7,7 +7,8 @@ The reasoning that the tools need (grouping services by need) is done here by th
 agent model only plans. The app passes the model server and model names through the environment:
 SUBAGENT_LLM_BASE_URL, SUBAGENT_PIPELINE_MODEL, SUBAGENT_EMBED_MODEL (no URL = no model: rules and catalog only).
 
-Trust boundary: no network port, every tool read-only (readOnlyHint); web_search reads only allowed hosts.
+Trust boundary: no network port; read-only tools (readOnlyHint), one reversible write (shortlist) and one sensitive
+mock action (draft_cancellation) that needs the app-recorded user confirmation; web_search reads only allowed hosts.
 """
 
 from __future__ import annotations
@@ -24,6 +25,7 @@ from mcp.types import ToolAnnotations  # noqa: E402
 from agent.app_tools import SessionToolbox  # noqa: E402
 
 READ_ONLY = ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False)
+WRITE = ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False)
 WEB = ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=True)
 
 server = MCPServer(
@@ -95,6 +97,20 @@ def evaluate_scenario(cancel: list[str]) -> dict:
     """Check a proposed change: savings, what stays, violated rules (protected services, penalties) and
     remaining overlaps. Every scenario must pass this before it can be proposed."""
     return toolbox().evaluate_scenario(cancel)
+
+
+@server.tool(annotations=WRITE)
+def shortlist(name: str, action: str = "add") -> dict:
+    """Reversible write: add / remove a subscription on the session's list of cancellation candidates.
+    Statuses: added, removed, already_exists, not_found."""
+    return toolbox().shortlist(name, action)
+
+
+@server.tool(annotations=WRITE)
+def draft_cancellation(name: str, confirmation: str | None = None) -> dict:
+    """SENSITIVE (mock): prepare a cancellation reminder - nothing is sent or cancelled. Returns
+    confirmation_required until the app has recorded the user's confirmation."""
+    return toolbox().draft_cancellation(name, confirmation)
 
 
 @server.tool(annotations=READ_ONLY)

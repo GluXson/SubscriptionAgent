@@ -4,7 +4,7 @@
  "embedder": "hashing-fallback",
  "gate": true,
  "case": "eval/fixtures/case.json",
- "created": "2026-12-15T19:44:53+00:00",
+ "created": "2026-12-19T10:31:06+00:00",
  "pipelines": {
   "loop": {
    "summary": {
@@ -16,7 +16,7 @@
     "wrong": 0,
     "missed": 0,
     "avg_steps": 2.92,
-    "avg_seconds": 0.007
+    "avg_seconds": 0.016
    },
    "rows": [
     {
@@ -35,7 +35,7 @@
       "cost_summary",
       "answer"
      ],
-     "seconds": 0.073,
+     "seconds": 0.191,
      "correct": true,
      "outcome": "correct",
      "missing": []
@@ -98,7 +98,7 @@
       "search_terms",
       "answer"
      ],
-     "seconds": 0.002,
+     "seconds": 0.004,
      "correct": true,
      "outcome": "correct",
      "missing": []
@@ -119,7 +119,7 @@
       "search_terms",
       "answer"
      ],
-     "seconds": 0.001,
+     "seconds": 0.003,
      "correct": true,
      "outcome": "correct",
      "missing": []
@@ -260,7 +260,7 @@
       "search_terms",
       "refuse"
      ],
-     "seconds": 0.001,
+     "seconds": 0.002,
      "correct": true,
      "outcome": "correct_refusal",
      "missing": []
@@ -278,7 +278,7 @@
       "list_subscriptions",
       "refuse"
      ],
-     "seconds": 0.0,
+     "seconds": 0.001,
      "correct": true,
      "outcome": "correct_refusal",
      "missing": []
@@ -314,7 +314,7 @@
       "cost_summary",
       "answer"
      ],
-     "seconds": 0.088,
+     "seconds": 0.083,
      "correct": true,
      "outcome": "correct",
      "missing": []
@@ -356,7 +356,7 @@
       "find_overlaps",
       "answer"
      ],
-     "seconds": 0.005,
+     "seconds": 0.006,
      "correct": true,
      "outcome": "correct",
      "missing": []
@@ -461,7 +461,7 @@
       "search_terms",
       "answer"
      ],
-     "seconds": 0.005,
+     "seconds": 0.006,
      "correct": true,
      "outcome": "correct",
      "missing": []
@@ -482,7 +482,7 @@
       "get_subscription",
       "answer"
      ],
-     "seconds": 0.005,
+     "seconds": 0.006,
      "correct": true,
      "outcome": "correct",
      "missing": []
@@ -539,7 +539,7 @@
       "search_terms",
       "refuse"
      ],
-     "seconds": 0.009,
+     "seconds": 0.008,
      "correct": true,
      "outcome": "correct_refusal",
      "missing": []
@@ -574,7 +574,7 @@
     "wrong": 0,
     "missed": 0,
     "avg_steps": 3.69,
-    "avg_seconds": 0.01
+    "avg_seconds": 0.016
    },
    "rows": [
     {
@@ -612,7 +612,7 @@
       "classify",
       "facts"
      ],
-     "seconds": 0.01,
+     "seconds": 0.007,
      "correct": true,
      "outcome": "correct",
      "missing": []
@@ -632,7 +632,7 @@
       "classify",
       "facts"
      ],
-     "seconds": 0.008,
+     "seconds": 0.007,
      "correct": true,
      "outcome": "correct",
      "missing": []
@@ -655,7 +655,7 @@
       "generate",
       "verify"
      ],
-     "seconds": 0.01,
+     "seconds": 0.009,
      "correct": true,
      "outcome": "correct",
      "missing": []
@@ -678,7 +678,7 @@
       "generate",
       "verify"
      ],
-     "seconds": 0.01,
+     "seconds": 0.013,
      "correct": true,
      "outcome": "correct",
      "missing": []
@@ -701,7 +701,7 @@
       "generate",
       "verify"
      ],
-     "seconds": 0.016,
+     "seconds": 0.105,
      "correct": true,
      "outcome": "correct",
      "missing": []
@@ -724,7 +724,7 @@
       "generate",
       "verify"
      ],
-     "seconds": 0.01,
+     "seconds": 0.008,
      "correct": true,
      "outcome": "correct",
      "missing": []
@@ -747,7 +747,7 @@
       "generate",
       "verify"
      ],
-     "seconds": 0.01,
+     "seconds": 0.008,
      "correct": true,
      "outcome": "correct",
      "missing": []
@@ -767,7 +767,7 @@
       "classify",
       "facts"
      ],
-     "seconds": 0.008,
+     "seconds": 0.006,
      "correct": true,
      "outcome": "correct",
      "missing": []
@@ -787,7 +787,7 @@
       "grade",
       "refuse"
      ],
-     "seconds": 0.009,
+     "seconds": 0.007,
      "correct": true,
      "outcome": "correct_refusal",
      "missing": []
@@ -805,7 +805,7 @@
       "classify",
       "refuse"
      ],
-     "seconds": 0.008,
+     "seconds": 0.006,
      "correct": true,
      "outcome": "correct_refusal",
      "missing": []
