@@ -253,11 +253,23 @@ class Receiver:
                     return self._send(200, page.encode("utf-8"), "text/html; charset=utf-8")
                 self._send(404, {})
 
+            def _reject(self, status, body):
+                # Read (and discard) a small unread body first: on Windows, closing a socket
+                # with unread data sends a TCP reset and the client never sees the 403.
+                try:
+                    size = int(self.headers.get("Content-Length") or 0)
+                except ValueError:
+                    size = 0
+                if 0 < size <= 65536:
+                    self.rfile.read(size)
+                self.close_connection = True
+                self._send(status, body)
+
             def do_POST(self):
                 if self.path != "/history" or not self.headers.get("Origin", "").startswith("chrome-extension://"):
-                    return self._send(403, {"error": "origin"})
+                    return self._reject(403, {"error": "origin"})
                 if not secrets.compare_digest(self.headers.get("X-Code", ""), receiver.code):
-                    return self._send(403, {"error": "kod"})
+                    return self._reject(403, {"error": "kod"})
                 size = int(self.headers.get("Content-Length") or 0)
                 if not 0 < size <= MAX_BODY:
                     return self._send(413, {"error": "size"})
